@@ -58,3 +58,11 @@ serde_json = "^1.0"
 [[bench]]
 name = "progress_bench"
 harness = false
+
+[[test]]
+name = "metric_delta_reference_model_tests"
+path = "tests/metric_delta_reference_model_tests.rs"
+
+[[test]]
+name = "async_reporting_example_tests"
+path = "examples/async_reporting.rs"

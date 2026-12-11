@@ -143,7 +143,7 @@ fn assert_success_case(rejected: RejectPhases, expected: Result<(), &str>) {
     }
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn run_example() -> Result<(), Box<dyn Error>> {
     assert_success_case(
         RejectPhases {
             running: false,
@@ -193,4 +193,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     println!("success: Started -> Running -> Succeeded; work error: Started -> Failed");
     Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    run_example()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn test_async_reporting_example_preserves_delivery_and_business_assertions() {
+        super::run_example().expect("async reporting example assertions must pass");
+    }
 }

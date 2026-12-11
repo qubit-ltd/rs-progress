@@ -30,6 +30,18 @@
       "commands": ["check", "test", "doc", "clippy"],
       "defaultFeatures": false,
       "features": ["json-lines", "log"]
+    },
+    {
+      "name": "metric-delta-reference-model-tests",
+      "commands": ["test"],
+      "defaultFeatures": false,
+      "testTargets": ["metric_delta_reference_model_tests"]
+    },
+    {
+      "name": "async-reporting-example-tests",
+      "commands": ["test"],
+      "defaultFeatures": false,
+      "testTargets": ["async_reporting_example_tests"]
     }
   ]
 }

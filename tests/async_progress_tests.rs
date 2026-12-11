@@ -224,6 +224,51 @@ fn test_async_lifecycle_emits_started_running_and_succeeded_in_sequence() {
 }
 
 #[test]
+fn test_async_business_failure_emits_failed_event() {
+    let reporter = RecordingReporter::default();
+    let progress = block_on(
+        AsyncProgress::builder(&reporter)
+            .metric(Metric::new("items", "Items").total(1))
+            .start_async(),
+    )
+    .expect("async progress must start");
+    let items = progress.metric("items").expect("configured metric must exist");
+    items.start(1).expect("item must start");
+    items.fail(1).expect("item failure must be recorded");
+
+    block_on(progress.fail_async()).expect("failed terminal event must be delivered");
+
+    let events = reporter.events();
+    assert_eq!(
+        events.iter().map(Event::phase).collect::<Vec<_>>(),
+        [Phase::Started, Phase::Failed]
+    );
+    assert_eq!(events[1].metrics()[0].failed(), 1);
+}
+
+#[test]
+fn test_async_success_reports_succeeded_count() {
+    let reporter = RecordingReporter::default();
+    let progress = block_on(
+        AsyncProgress::builder(&reporter)
+            .metric(Metric::new("items", "Items").total(1))
+            .start_async(),
+    )
+    .expect("async progress must start");
+    let items = progress.metric("items").expect("configured metric must exist");
+    items.start(1).expect("item must start");
+    items.succeed(1).expect("item success must be recorded");
+    block_on(progress.finish_async()).expect("succeeded terminal event must be delivered");
+
+    let events = reporter.events();
+    assert_eq!(
+        events.iter().map(Event::phase).collect::<Vec<_>>(),
+        [Phase::Started, Phase::Succeeded]
+    );
+    assert_eq!(events[1].metrics()[0].succeeded(), 1);
+}
+
+#[test]
 fn test_async_reporter_failure_retains_complete_event() {
     let result = block_on(
         AsyncProgress::builder(&RejectingReporter)
