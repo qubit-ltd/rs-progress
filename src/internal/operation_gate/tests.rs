@@ -10,26 +10,26 @@
 
 use std::sync::Arc as StdArc;
 use std::sync::Barrier;
-use std::sync::atomic::AtomicU8 as StdAtomicU8;
-use std::sync::atomic::AtomicUsize as StdAtomicUsize;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
+
+use qubit_atomic::Atomic;
 
 #[cfg(not(coverage))]
 use loom::cell::UnsafeCell as LoomUnsafeCell;
 #[cfg(not(coverage))]
 use loom::sync::Arc;
 #[cfg(not(coverage))]
-use loom::sync::atomic::AtomicU8;
-#[cfg(not(coverage))]
-use loom::sync::atomic::AtomicUsize;
-#[cfg(not(coverage))]
-use loom::sync::atomic::Ordering as LoomOrdering;
-#[cfg(not(coverage))]
-use loom::sync::atomic::fence as loom_fence;
-#[cfg(not(coverage))]
 use loom::thread as loom_thread;
+#[cfg(not(coverage))]
+use qubit_atomic_loom::fence as loom_fence;
+#[cfg(not(coverage))]
+use qubit_atomic_loom::LoomAtomicU8;
+#[cfg(not(coverage))]
+use qubit_atomic_loom::LoomAtomicUsize;
+#[cfg(not(coverage))]
+use qubit_atomic_loom::Ordering as LoomOrdering;
 
 #[cfg(not(coverage))]
 use super::AtomicU8Like;
@@ -41,7 +41,7 @@ use super::StdScheduler;
 use super::YieldLike;
 #[test]
 fn test_standard_operation_gate_lifecycle() {
-    type StandardGate = OperationGate<StdAtomicU8, StdAtomicUsize, StdScheduler>;
+    type StandardGate = OperationGate<Atomic<u8>, Atomic<usize>, StdScheduler>;
 
     let state = StandardGate::new();
     assert_eq!(state.lifecycle(), GateLifecycle::Open);
@@ -61,7 +61,7 @@ fn test_standard_operation_gate_lifecycle() {
 
 #[test]
 fn test_standard_operation_gate_drains_updates_and_rejects_new_work() {
-    type StandardGate = OperationGate<StdAtomicU8, StdAtomicUsize, StdScheduler>;
+    type StandardGate = OperationGate<Atomic<u8>, Atomic<usize>, StdScheduler>;
     let state = StdArc::new(StandardGate::new());
     assert_eq!(state.enter_update(), Ok(()));
     let ready = StdArc::new(Barrier::new(2));
@@ -96,56 +96,56 @@ fn test_standard_operation_gate_drains_updates_and_rejects_new_work() {
 }
 
 #[cfg(not(coverage))]
-impl AtomicU8Like for AtomicU8 {
+impl AtomicU8Like for LoomAtomicU8 {
     fn new(value: u8) -> Self {
-        Self::new(value)
+        LoomAtomicU8::new(value)
     }
 
     fn load(&self) -> u8 {
         // Loom 0.7 does not include SeqCst accesses in its causality order;
         // fences expose the production total order to UnsafeCell checking.
         loom_fence(LoomOrdering::SeqCst);
-        let value = self.load(LoomOrdering::SeqCst);
+        let value = self.load_seq_cst();
         loom_fence(LoomOrdering::SeqCst);
         value
     }
 
     fn compare_exchange(&self, current: u8, new: u8) -> Result<u8, u8> {
         loom_fence(LoomOrdering::SeqCst);
-        let result = self.compare_exchange(current, new, LoomOrdering::SeqCst, LoomOrdering::SeqCst);
+        let result = self.seq_cst().compare_exchange(current, new);
         loom_fence(LoomOrdering::SeqCst);
         result
     }
 
     fn store(&self, value: u8) {
         loom_fence(LoomOrdering::SeqCst);
-        self.store(value, LoomOrdering::SeqCst);
+        self.store_seq_cst(value);
         loom_fence(LoomOrdering::SeqCst);
     }
 }
 
 #[cfg(not(coverage))]
-impl AtomicUsizeLike for AtomicUsize {
+impl AtomicUsizeLike for LoomAtomicUsize {
     fn new(value: usize) -> Self {
-        Self::new(value)
+        LoomAtomicUsize::new(value)
     }
 
     fn load(&self) -> usize {
         loom_fence(LoomOrdering::SeqCst);
-        let value = self.load(LoomOrdering::SeqCst);
+        let value = self.load_seq_cst();
         loom_fence(LoomOrdering::SeqCst);
         value
     }
 
     fn fetch_add(&self, value: usize) {
         loom_fence(LoomOrdering::SeqCst);
-        self.fetch_add(value, LoomOrdering::SeqCst);
+        let _ = self.seq_cst().fetch_add(value);
         loom_fence(LoomOrdering::SeqCst);
     }
 
     fn fetch_sub(&self, value: usize) {
         loom_fence(LoomOrdering::SeqCst);
-        self.fetch_sub(value, LoomOrdering::SeqCst);
+        let _ = self.seq_cst().fetch_sub(value);
         loom_fence(LoomOrdering::SeqCst);
     }
 }
@@ -165,7 +165,7 @@ impl YieldLike for LoomScheduler {
 }
 
 #[cfg(not(coverage))]
-type LoomOperationGate = OperationGate<AtomicU8, AtomicUsize, LoomScheduler>;
+type LoomOperationGate = OperationGate<LoomAtomicU8, LoomAtomicUsize, LoomScheduler>;
 
 #[cfg(not(coverage))]
 fn check_loom_model(model_fn: impl Fn() + Send + Sync + 'static) {

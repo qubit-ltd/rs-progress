@@ -7,8 +7,7 @@
 // =============================================================================
 //! Atomic byte operations used by the operation gate.
 
-use std::sync::atomic::AtomicU8;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 /// Atomic byte operations required by
 /// [`crate::internal::operation_gate::OperationGate`].
@@ -59,7 +58,7 @@ pub trait AtomicU8Like {
     fn store(&self, value: u8);
 }
 
-impl AtomicU8Like for AtomicU8 {
+impl AtomicU8Like for Atomic<u8> {
     /// Creates a standard atomic byte.
     ///
     /// # Parameters
@@ -67,13 +66,13 @@ impl AtomicU8Like for AtomicU8 {
     /// * `value` - The initial byte state.
     #[inline]
     fn new(value: u8) -> Self {
-        Self::new(value)
+        Atomic::new(value)
     }
 
     /// Loads the byte with sequentially consistent ordering.
     #[inline]
     fn load(&self) -> u8 {
-        self.load(Ordering::SeqCst)
+        self.load_seq_cst()
     }
 
     /// Compares and exchanges with sequentially consistent ordering.
@@ -84,7 +83,7 @@ impl AtomicU8Like for AtomicU8 {
     /// * `new` - The byte value to store when the current value matches.
     #[inline]
     fn compare_exchange(&self, current: u8, new: u8) -> Result<u8, u8> {
-        self.compare_exchange(current, new, Ordering::SeqCst, Ordering::SeqCst)
+        self.seq_cst().compare_exchange(current, new)
     }
 
     /// Stores the byte with sequentially consistent ordering.
@@ -94,6 +93,6 @@ impl AtomicU8Like for AtomicU8 {
     /// * `value` - The byte value to store.
     #[inline]
     fn store(&self, value: u8) {
-        self.store(value, Ordering::SeqCst);
+        self.store_seq_cst(value);
     }
 }
