@@ -10,7 +10,6 @@
 use std::sync::Weak;
 
 use super::internal::AutoReporterInner;
-use super::internal::wake;
 
 /// Notification handle that coalesces state changes without claiming delivery.
 ///
@@ -50,10 +49,6 @@ impl ProgressNotifier {
         let Some(inner) = self.inner.as_ref().and_then(Weak::upgrade) else {
             return;
         };
-        if inner.stopped.load() {
-            return;
-        }
-        inner.pending.store(true);
-        wake(&inner.wake_sender);
+        inner.notify();
     }
 }

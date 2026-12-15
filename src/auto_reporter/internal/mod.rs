@@ -8,8 +8,9 @@
 //! Private state shared by automatic reporter components.
 
 mod auto_reporter_inner;
+mod sync;
 mod worker;
+mod worker_signal_state;
 
 pub(in crate::auto_reporter) use auto_reporter_inner::AutoReporterInner;
 pub(crate) use worker::spawn;
-pub(in crate::auto_reporter) use worker::wake;
