@@ -7,8 +7,7 @@
 // =============================================================================
 //! Reporter used to exercise terminal delivery failure coverage.
 
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 use crate::Event;
 use crate::Reporter;
@@ -23,7 +22,7 @@ pub(crate) struct CoverageTerminalReporter {
     ///
     /// The first call is accepted; each subsequent call returns a stable
     /// coverage-only failure.
-    pub(crate) attempts: AtomicU64,
+    pub(crate) attempts: Atomic<u64>,
 }
 
 impl Reporter for CoverageTerminalReporter {
@@ -44,7 +43,7 @@ impl Reporter for CoverageTerminalReporter {
     ///
     /// Returns a reporter error for every attempt after the first.
     fn report(&self, _event: &Event) -> Result<(), ReporterError> {
-        if self.attempts.fetch_add(1, Ordering::Relaxed) == 0 {
+        if self.attempts.relaxed().fetch_inc() == 0 {
             Ok(())
         } else {
             Err(ReporterError::message("coverage terminal failure"))
