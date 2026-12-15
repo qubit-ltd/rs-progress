@@ -7,8 +7,7 @@
 // =============================================================================
 //! Atomic counter operations used by the operation gate.
 
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 /// Atomic counter operations required by
 /// [`crate::internal::operation_gate::OperationGate`].
@@ -52,7 +51,7 @@ pub trait AtomicUsizeLike {
     fn fetch_sub(&self, value: usize);
 }
 
-impl AtomicUsizeLike for AtomicUsize {
+impl AtomicUsizeLike for Atomic<usize> {
     /// Creates a standard atomic counter.
     ///
     /// # Parameters
@@ -60,13 +59,13 @@ impl AtomicUsizeLike for AtomicUsize {
     /// - `value` is the initial counter value.
     #[inline]
     fn new(value: usize) -> Self {
-        Self::new(value)
+        Atomic::new(value)
     }
 
     /// Loads the counter with sequentially consistent ordering.
     #[inline]
     fn load(&self) -> usize {
-        self.load(Ordering::SeqCst)
+        self.load_seq_cst()
     }
 
     /// Adds with sequentially consistent ordering.
@@ -77,7 +76,7 @@ impl AtomicUsizeLike for AtomicUsize {
     /// - `value` is the amount to add.
     #[inline]
     fn fetch_add(&self, value: usize) {
-        self.fetch_add(value, Ordering::SeqCst);
+        let _ = self.seq_cst().fetch_add(value);
     }
 
     /// Subtracts with sequentially consistent ordering.
@@ -88,6 +87,6 @@ impl AtomicUsizeLike for AtomicUsize {
     /// - `value` is the amount to subtract.
     #[inline]
     fn fetch_sub(&self, value: usize) {
-        self.fetch_sub(value, Ordering::SeqCst);
+        let _ = self.seq_cst().fetch_sub(value);
     }
 }

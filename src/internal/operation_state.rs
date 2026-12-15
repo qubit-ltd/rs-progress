@@ -9,8 +9,7 @@
 // qubit-style: allow coverage-cfg
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicU8;
-use std::sync::atomic::AtomicUsize;
+use qubit_atomic::Atomic;
 
 use crate::MetricError;
 use crate::internal::FinishGuard;
@@ -23,7 +22,7 @@ use crate::internal::operation_gate::StdScheduler;
 /// Lifecycle and in-flight update counters shared by one operation.
 pub(crate) struct OperationState {
     /// Generic atomic lifecycle protocol used by production and Loom tests.
-    pub(super) gate: OperationGate<AtomicU8, AtomicUsize, StdScheduler>,
+    pub(super) gate: OperationGate<Atomic<u8>, Atomic<usize>, StdScheduler>,
 }
 
 impl OperationState {
