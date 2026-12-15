@@ -460,6 +460,26 @@ fn test_progress_updates_stage_with_manual_reports() {
     assert_eq!(events[3].phase(), Phase::Cancelled);
 }
 
+#[test]
+fn test_progress_set_stage_rejects_invalid_stage_without_replacing_current_stage() {
+    let reporter = RecordingReporter::default();
+    let mut progress = Progress::builder(&reporter)
+        .stage(Stage::new("copy", "Copy"))
+        .metric(Metric::new("tasks", "Tasks"))
+        .start()
+        .expect("progress must start");
+
+    assert!(matches!(
+        progress.set_stage(Stage::new("invalid", "Invalid").position(3, 2)),
+        Err(ConfigurationError::InvalidStagePosition { .. })
+    ));
+    progress.report().expect("current stage must remain reportable");
+    assert_eq!(
+        reporter.events()[1].stage().expect("previous stage must remain").id(),
+        "copy"
+    );
+}
+
 /// Reporter that rejects every delivery to exercise start errors.
 struct RejectingReporter;
 
