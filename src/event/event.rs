@@ -40,8 +40,14 @@ use crate::validation::validate_metrics;
 ///
 /// Events preserve the operation metadata and metric snapshots as observed at
 /// one attempted delivery. They are created by [`Progress`](crate::Progress)
-/// and exposed to a [`Reporter`](crate::Reporter); callers cannot construct
-/// events directly.
+/// or [`AsyncProgress`](crate::AsyncProgress), and exposed to a
+/// [`Reporter`](crate::Reporter) or [`AsyncReporter`](crate::AsyncReporter);
+/// callers cannot construct events directly.
+///
+/// With `serde` enabled, empty `attributes` are omitted when serializing an
+/// event and default to an empty set when omitted during deserialization.
+/// Deserialization validates the event's lifecycle, metric, and attribute
+/// invariants before constructing it.
 ///
 /// # Examples
 ///
@@ -278,8 +284,9 @@ impl<'de> Deserialize<'de> for Event {
     /// # Errors
     ///
     /// Returns the deserializer's error for malformed fields, invalid
-    /// durations, or event data that violates lifecycle and metadata
-    /// invariants.
+    /// durations, or event data that violates lifecycle, metric, or attribute
+    /// invariants. Empty `attributes` are omitted when serializing and default
+    /// to an empty set when the field is omitted during deserialization.
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,

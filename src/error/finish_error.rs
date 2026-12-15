@@ -16,13 +16,14 @@ use crate::error::TerminalError;
 
 /// Failure from checked finish after the operation has been consumed.
 ///
-/// `Progress::finish` returns this error when completion validation or terminal
-/// event delivery fails.
+/// [`Progress::finish`](crate::Progress::finish) and
+/// [`AsyncProgress::finish_async`](crate::AsyncProgress::finish_async) return
+/// this error when completion validation or terminal event delivery fails.
 ///
 /// # Examples
 ///
-/// A `FinishError` value is returned by [`crate::Progress::finish`] when
-/// checked completion fails.
+/// A `FinishError` value is returned by [`crate::Progress::finish`] or
+/// [`crate::AsyncProgress::finish_async`] when checked completion fails.
 ///
 /// ```
 /// use qubit_progress::FinishError;

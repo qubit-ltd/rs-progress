@@ -227,8 +227,9 @@ impl<'reporter> Progress<'reporter> {
     ///
     /// # Errors
     ///
-    /// Returns an `EmissionError` containing the attempted event and reporter
-    /// error if event delivery fails. Disabled operations return successfully
+    /// Returns `EmissionError::Delivery` containing the attempted event and
+    /// reporter error if delivery fails, or `EmissionError::SequenceExhausted`
+    /// when no event sequence remains. Disabled operations return successfully
     /// without emitting an event.
     ///
     /// # Panics
@@ -258,9 +259,11 @@ impl<'reporter> Progress<'reporter> {
     ///
     /// # Errors
     ///
-    /// Returns an `EmissionError` containing the attempted event and reporter
-    /// error if a due event cannot be delivered. When the interval is not due
-    /// or reporting is disabled, it returns successfully without emitting.
+    /// Returns `EmissionError::Delivery` containing the attempted event and
+    /// reporter error if a due event cannot be delivered, or
+    /// `EmissionError::SequenceExhausted` when no event sequence remains. When
+    /// the interval is not due or reporting is disabled, it returns
+    /// successfully without emitting.
     ///
     /// # Panics
     ///
@@ -312,8 +315,9 @@ impl<'reporter> Progress<'reporter> {
     ///
     /// # Errors
     ///
-    /// Returns a `TerminalError` containing the attempted event and reporter
-    /// error if terminal delivery fails.
+    /// Returns a `TerminalError` containing an emission failure if terminal
+    /// delivery fails, including `EmissionError::SequenceExhausted` when no
+    /// event sequence remains.
     ///
     /// # Panics
     ///
@@ -334,7 +338,9 @@ impl<'reporter> Progress<'reporter> {
     /// # Errors
     ///
     /// Returns `FinishError::Incomplete` with the unfinished metric details if
-    /// validation fails, or `FinishError::Terminal` if event delivery fails.
+    /// validation fails, or `FinishError::Terminal` if event delivery fails,
+    /// including `EmissionError::SequenceExhausted` when no event sequence
+    /// remains.
     ///
     /// # Panics
     ///
@@ -370,7 +376,8 @@ impl<'reporter> Progress<'reporter> {
     ///
     /// Returns `RecoverableFinishError::Incomplete` with this operation when
     /// validation fails, or `RecoverableFinishError::Terminal` if delivery
-    /// fails after completion validation.
+    /// fails after completion validation, including
+    /// `EmissionError::SequenceExhausted` when no event sequence remains.
     ///
     /// # Panics
     ///
@@ -402,8 +409,9 @@ impl<'reporter> Progress<'reporter> {
     ///
     /// # Errors
     ///
-    /// Returns a `TerminalError` containing the attempted event and reporter
-    /// error if terminal delivery fails.
+    /// Returns a `TerminalError` containing an emission failure if terminal
+    /// delivery fails, including `EmissionError::SequenceExhausted` when no
+    /// event sequence remains.
     ///
     /// # Panics
     ///
@@ -421,8 +429,9 @@ impl<'reporter> Progress<'reporter> {
     ///
     /// # Errors
     ///
-    /// Returns a `TerminalError` containing the attempted event and reporter
-    /// error if terminal delivery fails.
+    /// Returns a `TerminalError` containing an emission failure if terminal
+    /// delivery fails, including `EmissionError::SequenceExhausted` when no
+    /// event sequence remains.
     ///
     /// # Panics
     ///

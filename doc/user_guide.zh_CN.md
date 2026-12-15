@@ -12,7 +12,7 @@
 
 | Feature | 提供的能力 |
 | --- | --- |
-| `serde` | 为 `Event`、`Phase`、`Stage` 和 `MetricSnapshot` 实现 `Serialize` 与 `Deserialize` |
+| `serde` | 为 `Event`、`Phase`、`Stage`、`MetricSnapshot` 和 `OperationAttributes` 实现 `Serialize` 与 `Deserialize` |
 | `json-lines` | 提供 `JsonLinesReporter`，并同时开启 `serde` |
 | `log` | 通过 `log` 门面提供 `LogReporter` |
 
@@ -119,8 +119,9 @@ items.apply_delta(
 ```
 
 并发的增量提交不会互相覆盖；如果某个 delta 在线性化点尝试完成超过现有 active 的
-数量，会返回 `MetricError::InsufficientActive` 且不修改状态。`MetricSnapshot::unclassified()`
-可用于读取没有 outcome 分类的终态数量。
+数量，会返回 `MetricError::InsufficientActive` 且不修改状态。如果调用方需要权威聚合，
+应使用终态事件，或在 `MetricHandle` 之外同步业务更新和上报边界。`MetricSnapshot::unclassified()`
+可用于显式读取没有 outcome 分类的终态数量。
 
 生命周期仍然是单向的：`started` 增加 active，每个终态字段都把 active
 转移到且仅转移到一种终态。在同一个 delta 内，`started` 会先计入再处理终态字段，
@@ -296,9 +297,9 @@ progress.finish()?;
 `Progress::report_if_due()`。同步回调会直接执行，应用应负责避免阻塞型输出占用异步
 运行时的工作线程。定时、取消和背压策略由应用负责。
 
-后台上报器因错误或 panic 退出后，`AutoReporterStatus::is_failed()` 会变为 `true`。
+后台上报器因后台事件发射失败或 panic 退出后，`AutoReporterStatus::is_failed()` 会变为 `true`。
 工作线程可以观察克隆的 `AutoReporterStatus`，以便提前停止高成本工作；但 `stop()` 才是最终依据：
-它会 join 后台线程，返回校验或上报器错误，或返回结构化的后台 panic 信息。
+它会 join 后台线程，返回后台事件发射错误，或返回结构化的后台 panic 信息。
 直接丢弃句柄仍会停止并回收后台线程，但不会传播 panic。`stop()` 和丢弃句柄都会
 同步等待后台线程退出，不提供关闭超时。停止信号可以唤醒工作循环，但不能中断已经
 进入的上报器回调。零间隔通知模式在关闭时还可能投递一个合并的待上报通知。若回调
@@ -442,8 +443,10 @@ JSON Lines 适合日志采集器和后处理，因为每一行都是完整事件
 {"operation_id":42,"sequence":1,"phase":"running","stage":null,"metrics":[{"id":"files","name":"文件","total":3,"completed":1,"active":1,"succeeded":1,"failed":0,"cancelled":0}],"elapsed":"250ms"}
 ```
 
+空的 `attributes` 集合在序列化时会省略；反序列化时若省略该字段，则默认为空集合。
 耗时使用整数加最大精确单位编码，单位包括 `h`、`m`、`s`、`ms`、`us` 和
-`ns`。反序列化时会执行与运行期构造相同的公共事件不变量校验。
+`ns`。反序列化时会执行与运行期构造相同的公共事件不变量校验，包括
+`OperationAttributes` 的键和值规则。
 
 ## 错误与关闭
 
@@ -470,7 +473,9 @@ JSON Lines 适合日志采集器和后处理，因为每一行都是完整事件
 变体携带普通投递失败，`Panicked` 变体保留后台 panic 载荷。`Drop` 不传播 panic，只适合
 尽力清理。
 
-启用 `serde` 特性后，反序列化 `Stage`、`MetricSnapshot` 或 `Event` 时会校验与在线进度操作相同的元数据和计数不变量。反序列化错误表示外部进度数据无效，而不是可恢复的事件状态。
+启用 `serde` 特性后，反序列化 `Stage`、`MetricSnapshot`、`OperationAttributes` 或
+`Event` 时会校验与在线进度操作相同的元数据、属性和计数不变量。反序列化错误表示外部
+进度数据无效，而不是可恢复的事件状态。
 
 ## 进一步参考
 

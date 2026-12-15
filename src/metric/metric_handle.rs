@@ -21,7 +21,11 @@ use crate::metric::internal::apply_delta_to_counts;
 /// Contending updates retry until they acquire the gate; this provides no
 /// fairness or bounded completion-time guarantee.
 /// A handle remains readable after its progress operation closes, but rejects
-/// all later mutations.
+/// all later mutations. While the operation is
+/// [`OperationLifecycle::Finishing`](crate::OperationLifecycle::Finishing),
+/// new mutations are rejected as terminal validation runs; once it is
+/// [`OperationLifecycle::Closed`](crate::OperationLifecycle::Closed), every
+/// mutation is rejected permanently.
 ///
 /// # Examples
 ///
@@ -113,7 +117,7 @@ impl MetricHandle {
     /// # Errors
     ///
     /// Returns a metric error when the transition violates aggregate state
-    /// invariants or when the owning operation is closed.
+    /// invariants or when the owning operation is finishing or closed.
     #[inline]
     pub fn start(&self, count: u64) -> Result<(), MetricError> {
         self.apply_delta(MetricDelta::new().started(count))
@@ -132,7 +136,7 @@ impl MetricHandle {
     /// # Errors
     ///
     /// Returns a metric error when the transition violates aggregate state
-    /// invariants or when the owning operation is closed.
+    /// invariants or when the owning operation is finishing or closed.
     #[inline]
     pub fn complete(&self, count: u64) -> Result<(), MetricError> {
         self.apply_delta(MetricDelta::new().unclassified(count))
@@ -151,7 +155,7 @@ impl MetricHandle {
     /// # Errors
     ///
     /// Returns a metric error when the transition violates aggregate state
-    /// invariants or when the owning operation is closed.
+    /// invariants or when the owning operation is finishing or closed.
     #[inline]
     pub fn succeed(&self, count: u64) -> Result<(), MetricError> {
         self.apply_delta(MetricDelta::new().succeeded(count))
@@ -170,7 +174,7 @@ impl MetricHandle {
     /// # Errors
     ///
     /// Returns a metric error when the transition violates aggregate state
-    /// invariants or when the owning operation is closed.
+    /// invariants or when the owning operation is finishing or closed.
     #[inline]
     pub fn fail(&self, count: u64) -> Result<(), MetricError> {
         self.apply_delta(MetricDelta::new().failed(count))
@@ -189,7 +193,7 @@ impl MetricHandle {
     /// # Errors
     ///
     /// Returns a metric error when the transition violates aggregate state
-    /// invariants or when the owning operation is closed.
+    /// invariants or when the owning operation is finishing or closed.
     #[inline]
     pub fn cancel(&self, count: u64) -> Result<(), MetricError> {
         self.apply_delta(MetricDelta::new().cancelled(count))
@@ -209,7 +213,9 @@ impl MetricHandle {
     ///
     /// Returns a metric error when the delta exceeds active work, violates a
     /// configured total, overflows, or the owning operation is closed. The
-    /// metric is unchanged whenever an error is returned.
+    /// metric is unchanged whenever an error is returned. The owning operation
+    /// also rejects this mutation while finishing terminal validation or after
+    /// it has closed.
     pub fn apply_delta(&self, delta: MetricDelta) -> Result<(), MetricError> {
         let metric_id = self.id();
         let total = self.inner.metric.configured_total();

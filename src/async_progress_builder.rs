@@ -211,7 +211,10 @@ impl<'reporter> AsyncProgressBuilder<'reporter> {
         };
         if enabled {
             let metrics = metric_snapshots(&progress.metrics);
-            progress.emit(Phase::Started, metrics, Duration::ZERO).await?;
+            progress
+                .emit(Phase::Started, metrics, Duration::ZERO)
+                .await
+                .map_err(StartError::from_start_emission)?;
             progress.next_due_elapsed = Some(progress.interval);
             progress.started_at = Instant::now();
         }

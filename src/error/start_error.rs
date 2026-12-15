@@ -101,7 +101,12 @@ impl From<ConfigurationError> for StartError {
 }
 
 impl From<EmissionError> for StartError {
-    /// Converts the only possible start-time emission failures.
+    /// Converts an emission failure from the start phase only.
+    ///
+    /// This conversion maps [`EmissionError::SequenceExhausted`] to
+    /// [`StartError::OperationIdExhausted`]. It must not be used for running
+    /// or terminal emission failures; those paths must retain their emission
+    /// error semantics.
     ///
     /// # Parameters
     ///
@@ -109,8 +114,27 @@ impl From<EmissionError> for StartError {
     ///
     /// # Returns
     ///
-    /// The corresponding start failure.
+    /// The corresponding start failure. This conversion is intended only for
+    /// start-phase event emission.
     fn from(error: EmissionError) -> Self {
+        Self::from_start_emission(error)
+    }
+}
+
+impl StartError {
+    /// Converts an emission failure from the start phase only.
+    ///
+    /// Maps sequence exhaustion to operation ID exhaustion. Do not use this
+    /// helper for running or terminal emission failures.
+    ///
+    /// # Parameters
+    ///
+    /// - `error`: Start-phase event emission failure to convert.
+    ///
+    /// # Returns
+    ///
+    /// The corresponding start failure.
+    pub(crate) fn from_start_emission(error: EmissionError) -> Self {
         match error {
             EmissionError::Delivery(error) => Self::Delivery(error),
             EmissionError::SequenceExhausted => Self::OperationIdExhausted,

@@ -11,7 +11,7 @@ integration needed by the application:
 
 | Feature | Adds |
 | --- | --- |
-| `serde` | `Serialize` and `Deserialize` for `Event`, `Phase`, `Stage`, and `MetricSnapshot` |
+| `serde` | `Serialize` and `Deserialize` for `Event`, `Phase`, `Stage`, `MetricSnapshot`, and `OperationAttributes` |
 | `json-lines` | `JsonLinesReporter`; also enables `serde` |
 | `log` | `LogReporter` through the `log` facade |
 
@@ -324,7 +324,7 @@ application owns scheduling, cancellation, and backpressure policies.
 `AutoReporterStatus::is_failed()` becomes true when the background reporter exits with an
 error or panic. Workers can observe a cloned `AutoReporterStatus` to stop expensive work
 early, but `stop()` remains authoritative: it joins the thread, returns its
-validation or reporter error, or a structured worker panic. Dropping the handle
+background emission error, or a structured worker panic. Dropping the handle
 still stops and joins the worker without propagating a panic. Both `stop()` and
 dropped handles synchronously wait for the worker to exit, with no shutdown
 timeout. The stop signal wakes the reporting loop but cannot interrupt a
@@ -486,9 +486,11 @@ line is a complete event:
 {"operation_id":42,"sequence":1,"phase":"running","stage":null,"metrics":[{"id":"files","name":"Files","total":3,"completed":1,"active":1,"succeeded":1,"failed":0,"cancelled":0}],"elapsed":"250ms"}
 ```
 
-Elapsed duration is encoded as an integer plus the largest exact unit among
-`h`, `m`, `s`, `ms`, `us`, and `ns`. Deserialization validates the same public
-event invariants as runtime construction.
+An empty `attributes` set is omitted from serialized events; when the field is
+omitted during deserialization, it defaults to an empty set. Elapsed duration
+is encoded as an integer plus the largest exact unit among `h`, `m`, `s`, `ms`,
+`us`, and `ns`. Deserialization validates the same public event invariants as
+runtime construction, including `OperationAttributes` key and value rules.
 
 ## Errors and shutdown
 
@@ -522,7 +524,10 @@ fails. For automatic reporting, `AutoReporter::stop()` returns
 and whose `Panicked` variant preserves the worker panic payload. `Drop` remains
 panic-free and is intended for best-effort cleanup.
 
-When the `serde` feature is enabled, deserializing `Stage`, `MetricSnapshot`, or `Event` validates the same metadata and count invariants used by live progress operations. Treat a deserialization error as invalid external progress data rather than a recoverable event state.
+When the `serde` feature is enabled, deserializing `Stage`, `MetricSnapshot`,
+`OperationAttributes`, or `Event` validates the same metadata, attribute, and
+count invariants used by live progress operations. Treat a deserialization
+error as invalid external progress data rather than a recoverable event state.
 
 ## Further reference
 

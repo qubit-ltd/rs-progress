@@ -197,7 +197,7 @@ impl<'reporter> ProgressBuilder<'reporter> {
             let metrics = metric_snapshots(&progress.metrics);
             progress
                 .emit(Phase::Started, metrics, Duration::ZERO)
-                .map_err(StartError::from)?;
+                .map_err(StartError::from_start_emission)?;
             progress.next_due_elapsed = Some(progress.interval);
             progress.started_at = Instant::now();
         }

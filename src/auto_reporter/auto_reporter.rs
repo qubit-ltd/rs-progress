@@ -104,7 +104,7 @@ impl<'scope, 'reporter> AutoReporter<'scope, 'reporter> {
     /// or provide cooperative cancellation in the sink when bounded shutdown
     /// is required.
     ///
-    /// A reporter or snapshot error is returned as
+    /// A background emission failure is returned as
     /// [`AutoReporterError::Emission`]. A worker panic is captured as
     /// [`AutoReporterError::Panicked`] after the worker has been joined.
     ///
