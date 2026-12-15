@@ -7,6 +7,7 @@
 // =============================================================================
 use std::future::Future;
 use std::pin::Pin;
+use std::pin::pin;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
@@ -150,7 +151,7 @@ fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
 /// Runs test futures that are guaranteed to complete promptly.
 fn block_on<F: Future>(future: F) -> F::Output {
     let mut context = Context::from_waker(Waker::noop());
-    let mut future = Box::pin(future);
+    let mut future = pin!(future);
     loop {
         if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
             return output;

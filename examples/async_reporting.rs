@@ -112,7 +112,8 @@ async fn run_batch(reporter: &dyn AsyncReporter, fail_work: bool) -> Result<(), 
         let work_error = io::Error::other("demonstration work failure");
         items.fail(1)?;
         if let Err(report_error) = progress.fail_async().await {
-            // Preserve the business error while reporting the separate sink failure.
+            // Preserve the business error while reporting the separate sink
+            // failure.
             eprintln!("terminal reporting also failed: {report_error}");
         }
         return Err(Box::new(work_error));

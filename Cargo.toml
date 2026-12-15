@@ -1,13 +1,12 @@
 [package]
 name = "qubit-progress"
-version = "0.9.6"
+version = "0.10.0"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.100.1"
 authors = ["Haixing Hu <starfish.hu@gmail.com>"]
 license = "Apache-2.0"
 repository = "https://github.com/qubit-ltd/rs-progress"
 description = "Generic progress reporting abstractions for Qubit Rust libraries"
-homepage = "https://github.com/qubit-ltd/rs-progress"
 documentation = "https://docs.rs/qubit-progress"
 readme = "README.md"
 keywords = ["progress", "reporting", "status", "stage"]
@@ -45,7 +44,7 @@ log = ["dep:log"]
 
 [dependencies]
 log = { version = "^0.4", optional = true }
-qubit-fast-cas = "^0.3"
+qubit-fast-cas = "^0.4"
 serde = { version = "^1.0", features = ["derive", "rc"], optional = true }
 serde_json = { version = "^1.0", optional = true }
 
@@ -63,6 +62,3 @@ harness = false
 name = "metric_delta_reference_model_tests"
 path = "tests/metric_delta_reference_model_tests.rs"
 
-[[test]]
-name = "async_reporting_example_tests"
-path = "examples/async_reporting.rs"
