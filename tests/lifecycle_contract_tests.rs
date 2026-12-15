@@ -8,8 +8,7 @@
 //! Contract tests for the replacement progress lifecycle API.
 
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 use std::time::Duration;
 
 use qubit_progress::DeliveryError;
@@ -55,14 +54,14 @@ impl Reporter for RejectingReporter {
 }
 
 struct RunningRejectingReporter {
-    calls: AtomicUsize,
+    calls: Atomic<usize>,
     events: Mutex<Vec<Event>>,
 }
 
 impl RunningRejectingReporter {
     fn new() -> Self {
         Self {
-            calls: AtomicUsize::new(0),
+            calls: Atomic::<usize>::new(0),
             events: Mutex::new(Vec::new()),
         }
     }
@@ -74,7 +73,7 @@ impl Reporter for RunningRejectingReporter {
             .lock()
             .expect("events mutex must not poison")
             .push(event.clone());
-        if self.calls.fetch_add(1, Ordering::Relaxed) == 1 {
+        if self.calls.relaxed().fetch_inc() == 1 {
             Err(ReporterError::message("running delivery rejected"))
         } else {
             Ok(())

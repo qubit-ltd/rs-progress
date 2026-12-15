@@ -9,8 +9,7 @@
 
 use std::error::Error;
 use std::fmt;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 use qubit_progress::CompletionError;
 use qubit_progress::ConfigurationError;
@@ -40,7 +39,7 @@ impl fmt::Display for OriginalReporterError {
 impl Error for OriginalReporterError {}
 
 struct TerminalFailingReporter {
-    attempts: AtomicUsize,
+    attempts: Atomic<usize>,
 }
 
 struct RejectingReporter;
@@ -63,16 +62,16 @@ fn start_delivery_error() -> DeliveryError {
 }
 
 impl TerminalFailingReporter {
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
-            attempts: AtomicUsize::new(0),
+            attempts: Atomic::<usize>::new(0),
         }
     }
 }
 
 impl Reporter for TerminalFailingReporter {
     fn report(&self, _event: &Event) -> Result<(), ReporterError> {
-        if self.attempts.fetch_add(1, Ordering::Relaxed) == 0 {
+        if self.attempts.relaxed().fetch_inc() == 0 {
             Ok(())
         } else {
             Err(ReporterError::message("terminal delivery failed"))

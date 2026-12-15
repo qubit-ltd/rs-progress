@@ -10,8 +10,7 @@
 use std::alloc::GlobalAlloc;
 use std::alloc::Layout;
 use std::alloc::System;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 use qubit_progress::Metric;
 use qubit_progress::NoopReporter;
@@ -20,7 +19,7 @@ use qubit_progress::Progress;
 /// Counts allocations made by this integration-test binary.
 struct CountingAllocator;
 
-static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
+static ALLOCATIONS: Atomic<usize> = Atomic::<usize>::const_new(0);
 
 #[global_allocator]
 static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
@@ -28,7 +27,7 @@ static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
 unsafe impl GlobalAlloc for CountingAllocator {
     /// Increments the test counter before delegating to the system allocator.
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+        let _ = ALLOCATIONS.relaxed().fetch_inc();
         unsafe { System.alloc(layout) }
     }
 
@@ -50,11 +49,11 @@ fn test_successful_metric_transition_does_not_allocate() {
     let tasks = progress.metric("tasks").expect("metric must exist");
     tasks.start(1).expect("work must start");
 
-    ALLOCATIONS.store(0, Ordering::Relaxed);
+    ALLOCATIONS.store_relaxed(0);
     tasks.complete(1).expect("work must complete");
 
     assert_eq!(
-        ALLOCATIONS.load(Ordering::Relaxed),
+        ALLOCATIONS.load_relaxed(),
         0,
         "successful transitions must not allocate"
     );

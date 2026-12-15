@@ -8,8 +8,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -59,12 +58,12 @@ impl AsyncReporter for RejectingReporter {
 }
 
 struct RejectingRunningReporter {
-    calls: AtomicUsize,
+    calls: Atomic<usize>,
 }
 
 impl AsyncReporter for RejectingRunningReporter {
     fn report<'a>(&'a self, _event: &'a Event) -> ReportFuture<'a> {
-        if self.calls.fetch_add(1, Ordering::Relaxed) == 1 {
+        if self.calls.relaxed().fetch_inc() == 1 {
             Box::pin(async { Err(ReporterError::message("running event rejected")) })
         } else {
             Box::pin(async { Ok(()) })
@@ -116,7 +115,7 @@ impl AsyncReporter for TerminalReporter {
 }
 
 struct DisabledReporter {
-    calls: AtomicUsize,
+    calls: Atomic<usize>,
 }
 
 impl AsyncReporter for DisabledReporter {
@@ -125,7 +124,7 @@ impl AsyncReporter for DisabledReporter {
     }
 
     fn report<'a>(&'a self, _event: &'a Event) -> ReportFuture<'a> {
-        self.calls.fetch_add(1, Ordering::Relaxed);
+        let _ = self.calls.relaxed().fetch_inc();
         panic!("disabled reporter must not receive events")
     }
 }
@@ -289,7 +288,7 @@ fn test_async_reporter_failure_retains_complete_event() {
 #[test]
 fn test_async_running_error_keeps_event_and_operation_usable() {
     let reporter = RejectingRunningReporter {
-        calls: AtomicUsize::new(0),
+        calls: Atomic::<usize>::new(0),
     };
     let mut progress = block_on(
         AsyncProgress::builder(&reporter)
@@ -544,7 +543,7 @@ fn test_finish_async_incomplete_total_without_active_work_consumes_operation() {
 #[test]
 fn test_disabled_async_reporter_skips_events_but_keeps_metric_lifecycle() {
     let reporter = DisabledReporter {
-        calls: AtomicUsize::new(0),
+        calls: Atomic::<usize>::new(0),
     };
     let progress = block_on(
         AsyncProgress::builder(&reporter)
@@ -559,7 +558,7 @@ fn test_disabled_async_reporter_skips_events_but_keeps_metric_lifecycle() {
     block_on(progress.finish_async()).expect("complete disabled progress must finish");
     assert_eq!(handle.snapshot().succeeded(), 1);
     assert!(matches!(handle.start(1), Err(MetricError::OperationNotOpen { .. })));
-    assert_eq!(reporter.calls.load(Ordering::Relaxed), 0);
+    assert_eq!(reporter.calls.load_relaxed(), 0);
 
     let error = match block_on(AsyncProgress::builder(&reporter).start_async()) {
         Ok(_) => panic!("disabled reporter must not bypass metric validation"),
@@ -569,5 +568,5 @@ fn test_disabled_async_reporter_skips_events_but_keeps_metric_lifecycle() {
         error,
         StartError::InvalidConfiguration(ConfigurationError::NoMetrics)
     ));
-    assert_eq!(reporter.calls.load(Ordering::Relaxed), 0);
+    assert_eq!(reporter.calls.load_relaxed(), 0);
 }
