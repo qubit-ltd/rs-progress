@@ -9,7 +9,6 @@
 
 use std::marker::PhantomData;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::thread::ScopedJoinHandle;
 
 use super::AutoReporterStatus;
@@ -129,7 +128,7 @@ impl<'scope, 'reporter> AutoReporter<'scope, 'reporter> {
     /// Marks stop and wakes the reporter if it is blocked.
     fn signal_stop(&self) {
         if let Some(inner) = &self.inner {
-            inner.stopped.store(true, Ordering::Release);
+            inner.stopped.store(true);
             wake(&inner.wake_sender);
         }
     }

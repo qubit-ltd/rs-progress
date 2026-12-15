@@ -7,7 +7,7 @@
 // =============================================================================
 //! Shared wake and lifecycle state for an automatic reporter.
 
-use std::sync::atomic::AtomicBool;
+use qubit_atomic::Atomic;
 use std::sync::mpsc::SyncSender;
 
 /// Coordinates wakeups and shutdown between the reporter handle and worker.
@@ -20,7 +20,7 @@ pub(in crate::auto_reporter) struct AutoReporterInner {
     /// Bounded channel sender used to wake the worker without blocking callers.
     pub(in crate::auto_reporter) wake_sender: SyncSender<()>,
     /// Stop request published by the handle and observed by the worker.
-    pub(in crate::auto_reporter) stopped: AtomicBool,
+    pub(in crate::auto_reporter) stopped: Atomic<bool>,
     /// Pending notification marker, merging multiple changes into one report.
-    pub(in crate::auto_reporter) pending: AtomicBool,
+    pub(in crate::auto_reporter) pending: Atomic<bool>,
 }

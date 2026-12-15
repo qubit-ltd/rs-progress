@@ -12,8 +12,7 @@ use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::panic::resume_unwind;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::SyncSender;
 use std::sync::mpsc::sync_channel;
@@ -52,8 +51,8 @@ where
     let inner = Arc::new(AutoReporterInner {
         notification_driven: progress.report_interval().is_zero(),
         wake_sender,
-        stopped: AtomicBool::new(false),
-        pending: AtomicBool::new(false),
+        stopped: Atomic::new(false),
+        pending: Atomic::new(false),
     });
     let worker_inner = Arc::clone(&inner);
     let worker_status = status.clone();
@@ -64,13 +63,13 @@ where
             Ok(result) => {
                 if result.is_err() {
                     worker_status.mark_failed();
-                    worker_inner.stopped.store(true, Ordering::Release);
+                    worker_inner.stopped.store(true);
                 }
                 result
             }
             Err(payload) => {
                 worker_status.mark_failed();
-                worker_inner.stopped.store(true, Ordering::Release);
+                worker_inner.stopped.store(true);
                 resume_unwind(payload)
             }
         }
@@ -118,10 +117,10 @@ fn run_notified(
         receiver
             .recv()
             .expect("notification sender must outlive the reporter worker");
-        if inner.pending.swap(false, Ordering::AcqRel) {
+        if inner.pending.fetch_clear() {
             progress.report()?;
         }
-        if inner.stopped.load(Ordering::Acquire) {
+        if inner.stopped.load() {
             return Ok(());
         }
     }
@@ -140,7 +139,7 @@ fn run_heartbeat(
     receiver: Receiver<()>,
 ) -> Result<(), EmissionError> {
     loop {
-        if inner.stopped.load(Ordering::Acquire) {
+        if inner.stopped.load() {
             return Ok(());
         }
         let timeout = progress.time_until_due();

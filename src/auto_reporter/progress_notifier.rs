@@ -8,7 +8,6 @@
 //! Coalesced notification handle for an automatic reporter.
 
 use std::sync::Weak;
-use std::sync::atomic::Ordering;
 
 use super::internal::AutoReporterInner;
 use super::internal::wake;
@@ -51,10 +50,10 @@ impl ProgressNotifier {
         let Some(inner) = self.inner.as_ref().and_then(Weak::upgrade) else {
             return;
         };
-        if inner.stopped.load(Ordering::Acquire) {
+        if inner.stopped.load() {
             return;
         }
-        inner.pending.store(true, Ordering::Release);
+        inner.pending.store(true);
         wake(&inner.wake_sender);
     }
 }

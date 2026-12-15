@@ -8,8 +8,7 @@
 //! Shared failure status for an automatic reporter.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 /// Cloneable status exposed while an automatic reporter is active.
 ///
@@ -35,7 +34,7 @@ use std::sync::atomic::Ordering;
 #[derive(Clone)]
 pub struct AutoReporterStatus {
     /// Shared failure flag.
-    failed: Arc<AtomicBool>,
+    failed: Arc<Atomic<bool>>,
 }
 
 impl AutoReporterStatus {
@@ -43,7 +42,7 @@ impl AutoReporterStatus {
     #[must_use]
     pub(super) fn healthy() -> Self {
         Self {
-            failed: Arc::new(AtomicBool::new(false)),
+            failed: Arc::new(Atomic::new(false)),
         }
     }
 
@@ -56,11 +55,11 @@ impl AutoReporterStatus {
     #[must_use]
     #[inline]
     pub fn is_failed(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+        self.failed.load()
     }
 
     /// Records that the reporter has failed.
     pub(super) fn mark_failed(&self) {
-        self.failed.store(true, Ordering::Release);
+        self.failed.store(true);
     }
 }
