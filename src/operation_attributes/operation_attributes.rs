@@ -22,7 +22,7 @@ use std::sync::Arc;
 ///
 /// `insert()` defers empty or whitespace-only key validation until
 /// `start()` or `start_async()`. With the `serde` feature enabled,
-/// [`serde::Deserialize`] validates keys immediately and rejects blank keys.
+/// `serde::Deserialize` validates keys immediately and rejects blank keys.
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
