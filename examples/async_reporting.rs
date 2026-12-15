@@ -144,7 +144,7 @@ fn assert_success_case(rejected: RejectPhases, expected: Result<(), &str>) {
     }
 }
 
-fn run_example() -> Result<(), Box<dyn Error>> {
+fn execute_example() -> Result<String, Box<dyn Error>> {
     assert_success_case(
         RejectPhases {
             running: false,
@@ -192,10 +192,12 @@ fn run_example() -> Result<(), Box<dyn Error>> {
             .phase(),
         Phase::Failed
     );
-    println!("success: Started -> Running -> Succeeded; work error: Started -> Failed");
-    Ok(())
+    Ok(String::from(
+        "success: Started -> Running -> Succeeded; work error: Started -> Failed",
+    ))
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    run_example()
+    println!("{}", execute_example()?);
+    Ok(())
 }

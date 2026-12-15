@@ -8,6 +8,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::pin::pin;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::task::Context;
 use std::task::Poll;
@@ -27,6 +28,7 @@ use qubit_progress::MetricError;
 use qubit_progress::Phase;
 use qubit_progress::ReportFuture;
 use qubit_progress::ReporterError;
+use qubit_progress::Stage;
 use qubit_progress::StartError;
 
 #[derive(Default)]
@@ -221,6 +223,92 @@ fn test_async_lifecycle_emits_started_running_and_succeeded_in_sequence() {
         reporter.events().iter().map(Event::sequence).collect::<Vec<_>>(),
         [0, 1, 2]
     );
+}
+
+#[test]
+fn test_async_progress_builder_arc_owns_reporter() {
+    let reporter = Arc::new(RecordingReporter::default());
+    let shared_reporter: Arc<dyn AsyncReporter> = reporter.clone();
+    let progress = block_on(
+        AsyncProgress::builder_arc(shared_reporter)
+            .metric(Metric::new("tasks", "Tasks"))
+            .start_async(),
+    )
+    .expect("owned reporter must start progress");
+    block_on(progress.cancel_async()).expect("owned reporter must receive terminal event");
+    assert_eq!(
+        reporter.events().iter().map(Event::phase).collect::<Vec<_>>(),
+        [Phase::Started, Phase::Cancelled]
+    );
+}
+
+#[test]
+fn test_async_progress_builder_validates_stage_and_attributes() {
+    let reporter = RecordingReporter::default();
+    let mut attributes = qubit_progress::OperationAttributes::new();
+    attributes.insert("request", "async-test");
+    let progress = block_on(
+        AsyncProgress::builder(&reporter)
+            .stage(Stage::new("copy", "Copy").position(1, 2))
+            .attributes(attributes)
+            .metric(Metric::new("tasks", "Tasks"))
+            .start_async(),
+    )
+    .expect("valid stage and attributes must be accepted");
+    let started = reporter.events().remove(0);
+    assert_eq!(started.stage().expect("stage must be attached").id(), "copy");
+    assert_eq!(started.attribute("request"), Some("async-test"));
+    block_on(progress.cancel_async()).expect("progress must cancel");
+
+    let invalid_stage = block_on(
+        AsyncProgress::builder(&reporter)
+            .stage(Stage::new("", "Invalid"))
+            .metric(Metric::new("tasks", "Tasks"))
+            .start_async(),
+    );
+    assert!(matches!(
+        invalid_stage,
+        Err(StartError::InvalidConfiguration(ConfigurationError::EmptyStageId))
+    ));
+
+    let mut invalid_attributes = qubit_progress::OperationAttributes::new();
+    invalid_attributes.insert("   ", "value");
+    let invalid_attributes = block_on(
+        AsyncProgress::builder(&reporter)
+            .attributes(invalid_attributes)
+            .metric(Metric::new("tasks", "Tasks"))
+            .start_async(),
+    );
+    assert!(matches!(
+        invalid_attributes,
+        Err(StartError::InvalidConfiguration(
+            ConfigurationError::EmptyAttributeKey { .. }
+        ))
+    ));
+}
+
+#[test]
+fn test_async_progress_set_stage_validates_and_clear_stage_removes_metadata() {
+    let reporter = RecordingReporter::default();
+    let mut progress = block_on(
+        AsyncProgress::builder(&reporter)
+            .metric(Metric::new("tasks", "Tasks"))
+            .start_async(),
+    )
+    .expect("progress must start");
+    progress
+        .set_stage(Stage::new("copy", "Copy").position(1, 2))
+        .expect("valid stage must be accepted");
+    assert!(matches!(
+        progress.set_stage(Stage::new("invalid", "Invalid").position(3, 2)),
+        Err(ConfigurationError::InvalidStagePosition { .. })
+    ));
+    progress.clear_stage();
+    block_on(progress.report_async()).expect("running event must report");
+    let events = reporter.events();
+    assert_eq!(events[1].phase(), Phase::Running);
+    assert!(events[1].stage().is_none());
+    block_on(progress.cancel_async()).expect("progress must cancel");
 }
 
 #[test]

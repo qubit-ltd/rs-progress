@@ -263,6 +263,63 @@ fn test_event_json_rejects_invalid_invariants() {
     }
 }
 
+/// Verifies event attributes serialize only when present and round-trip
+/// cleanly.
+#[cfg(feature = "serde")]
+#[test]
+fn test_event_json_attributes_round_trip_and_omit_empty_values() {
+    let reporter = RecordingReporter::default();
+    let mut attributes = OperationAttributes::new();
+    attributes.insert("tenant", "acme");
+    attributes.insert("trace_id", "trace-1");
+    let _progress = Progress::builder(&reporter)
+        .attributes(attributes)
+        .metric(Metric::new("tasks", "Tasks"))
+        .start()
+        .expect("progress must start");
+    let serialized =
+        to_value(&reporter.events.lock().expect("events must be readable")[0]).expect("event must serialize");
+    assert_eq!(serialized["attributes"], json!({"tenant":"acme", "trace_id":"trace-1"}));
+    let round_tripped: Event = from_value(serialized).expect("event must round-trip");
+    assert_eq!(round_tripped.attribute("tenant"), Some("acme"));
+    assert_eq!(round_tripped.attribute("trace_id"), Some("trace-1"));
+    let reporter = RecordingReporter::default();
+    let _progress = Progress::builder(&reporter)
+        .metric(Metric::new("tasks", "Tasks"))
+        .start()
+        .expect("progress must start");
+    let serialized =
+        to_value(&reporter.events.lock().expect("events must be readable")[0]).expect("event must serialize");
+    assert!(serialized.get("attributes").is_none());
+}
+
+/// Verifies event deserialization rejects invalid attribute keys and edge
+/// cases.
+#[cfg(feature = "serde")]
+#[test]
+fn test_event_json_rejects_invalid_attributes_started_elapsed_and_empty_metrics() {
+    let valid = json!({
+        "operation_id": 1,
+        "sequence": 0,
+        "phase": "started",
+        "stage": null,
+        "metrics": [{
+            "id": "tasks", "name": "Tasks", "total": null,
+            "completed": 0, "active": 0, "succeeded": 0, "failed": 0, "cancelled": 0
+        }],
+        "elapsed": "0ns"
+    });
+    for (key, replacement) in [
+        ("attributes", json!({"   ": "value"})),
+        ("elapsed", json!("1ns")),
+        ("metrics", json!([])),
+    ] {
+        let mut invalid = valid.clone();
+        invalid[key] = replacement;
+        assert!(from_value::<Event>(invalid).is_err(), "invalid {key} must be rejected");
+    }
+}
+
 /// Verifies standalone metric snapshots reject invalid definitions and counts.
 #[cfg(feature = "serde")]
 #[test]
