@@ -107,9 +107,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-atomic"
-version = "0.19.1"
+version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8ae637ccfde72033dcc98ac8545f405e7bbe24ce77932aa07acb737d6973a31"
+checksum = "8f459fb1971367c2e04dd039f68ed9c5a5d970f14ed367951cab0dd37b3f9767"
 dependencies = [
  "arc-swap",
  "portable-atomic",
@@ -117,13 +117,16 @@ dependencies = [
 
 [[package]]
 name = "qubit-fast-cas"
-version = "0.4.0"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75def39e04e2e52798516acbb66b9c467651a503b0edf40a2ae4af011007247d"
+checksum = "ef93fd01631ccefb64373be99ae2bc7c6f995f0b41265e1240fdc12bf630c848"
+dependencies = [
+ "qubit-atomic",
+]
 
 [[package]]
 name = "qubit-progress"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "qubit-atomic",
  "qubit-fast-cas",
