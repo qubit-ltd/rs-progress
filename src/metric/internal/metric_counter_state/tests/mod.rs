@@ -7,12 +7,10 @@
 // =============================================================================
 use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
-use std::sync::atomic::AtomicU64 as StdAtomicU64;
-
 use loom::sync::Arc;
-use loom::sync::atomic::AtomicU64 as LoomAtomicU64;
-use loom::sync::atomic::Ordering as LoomOrdering;
 use loom::thread;
+use qubit_atomic::Atomic;
+use qubit_atomic_loom::LoomAtomicU64;
 
 use crate::MetricError;
 use crate::metric::internal::MetricCounts;
@@ -25,16 +23,15 @@ impl MetricAtomicWord for LoomAtomicU64 {
     }
 
     fn load(&self) -> u64 {
-        self.load(LoomOrdering::Acquire)
+        LoomAtomicU64::load(self)
     }
 
     fn store(&self, value: u64) {
-        self.store(value, LoomOrdering::Release);
+        LoomAtomicU64::store(self, value);
     }
 
     fn compare_set(&self, expected: u64, next: u64) -> Result<(), u64> {
-        self.compare_exchange(expected, next, LoomOrdering::AcqRel, LoomOrdering::Acquire)
-            .map(|_| ())
+        self.compare_exchange(expected, next).map(|_| ())
     }
 }
 
@@ -162,7 +159,7 @@ fn test_loom_metric_rejected_update_is_not_committed() {
 
 #[test]
 fn test_metric_update_panic_releases_gate_without_commit() {
-    let state = MetricCounterState::<StdAtomicU64, StdAtomicU64>::new();
+    let state = MetricCounterState::<Atomic<u64>, Atomic<u64>>::new();
     let panic = catch_unwind(AssertUnwindSafe(|| {
         let _: Result<(), MetricError> = state.with_update(
             |counts| {

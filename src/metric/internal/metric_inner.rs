@@ -5,7 +5,7 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
-use std::sync::atomic::AtomicU64;
+use qubit_atomic::Atomic;
 
 use qubit_fast_cas::CasCell;
 
@@ -20,7 +20,7 @@ pub struct MetricInner {
     /// Fixed metric definition supplied to the progress builder.
     pub(in crate::metric) metric: Metric,
     /// Gate and counters implementing the consistent metric protocol.
-    state: MetricCounterState<CasCell, AtomicU64>,
+    state: MetricCounterState<CasCell, Atomic<u64>>,
 }
 
 impl MetricInner {
