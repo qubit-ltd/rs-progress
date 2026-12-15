@@ -39,6 +39,7 @@ use qubit_progress::{Metric, Progress, TextReporter};
 
 let reporter = TextReporter::new(std::io::stderr());
 let mut progress = Progress::builder(&reporter)
+    .attribute("job_id", "import-42")
     .metric(Metric::new("files", "Files").total(10))
     .start()?;
 let files = progress.metric("files").expect("configured metric must exist");
@@ -214,9 +215,9 @@ progress.finish()?;
 ```
 
 间隔为零时，每次 `report_if_due()` 都到期。调度使用相对耗时，因此包括
-`Duration::MAX` 在内的间隔都能启动；该值只是不再产生未来的自动到期点。上报器失败
-会消耗一个投递序号并重置下次截止时间；因此序号空洞表示投递尝试失败，而不是缺少
-状态转换。
+`Duration::MAX` 在内的间隔都能启动；该值只是不再产生未来的自动到期点。手动上报与
+终态事件仍可正常使用。上报器失败会消耗一个投递序号并重置下次截止时间；因此序号
+空洞表示投递尝试失败，而不是缺少状态转换。
 
 ## writer 缓冲与部分写入失败
 
