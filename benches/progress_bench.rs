@@ -11,10 +11,8 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::sync::Barrier;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
+use qubit_atomic::RmwOrder;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
@@ -317,8 +315,8 @@ fn bench_metric_update_with_sampling(criterion: &mut Criterion) {
                     let participants = workers.checked_add(2).expect("participant count must fit in usize");
                     let start = Arc::new(Barrier::new(participants));
                     let end = Arc::new(Barrier::new(participants));
-                    let remaining = Arc::new(AtomicUsize::new(0));
-                    let sampled = Arc::new(AtomicU64::new(0));
+                    let remaining = Arc::new(Atomic::<usize>::new(0));
+                    let sampled = Arc::new(Atomic::<u64>::new(0));
                     let error = Arc::new(Mutex::new(None::<String>));
                     let mut measured = Duration::ZERO;
                     let mut completed_rounds = 0u64;
@@ -343,7 +341,7 @@ fn bench_metric_update_with_sampling(criterion: &mut Criterion) {
                                             }
                                         }
                                     }
-                                    remaining.fetch_sub(1, Ordering::AcqRel);
+                                    let _ = remaining.fetch_dec();
                                     end.wait();
                                 }
                             });
@@ -358,16 +356,16 @@ fn bench_metric_update_with_sampling(criterion: &mut Criterion) {
                             for _ in 0..rounds {
                                 sampler_start.wait();
                                 if sampling {
-                                    while sampler_remaining.load(Ordering::Acquire) != 0 {
+                                    while sampler_remaining.load() != 0 {
                                         let snapshot = sampler_metric.snapshot();
                                         if snapshot.active() > 0 {
-                                            sampler_sampled.fetch_add(1, Ordering::Relaxed);
+                                            let _ = sampler_sampled.relaxed().fetch_inc();
                                         }
                                         black_box(snapshot);
                                         thread::yield_now();
                                     }
                                 } else {
-                                    while sampler_remaining.load(Ordering::Acquire) != 0 {
+                                    while sampler_remaining.load() != 0 {
                                         thread::yield_now();
                                     }
                                 }
@@ -382,8 +380,8 @@ fn bench_metric_update_with_sampling(criterion: &mut Criterion) {
                                     *first_error = Some(start_error.to_string());
                                 }
                             }
-                            remaining.store(workers, Ordering::Release);
-                            sampled.store(0, Ordering::Relaxed);
+                            remaining.store(workers);
+                            sampled.store_relaxed(0);
                             let started = Instant::now();
                             start.wait();
                             end.wait();
@@ -413,7 +411,7 @@ fn bench_metric_update_with_sampling(criterion: &mut Criterion) {
                             }
                             if sampling {
                                 sampled_rounds = sampled_rounds
-                                    .checked_add(sampled.load(Ordering::Relaxed))
+                                    .checked_add(sampled.load_relaxed())
                                     .expect("sample count must fit in u64");
                             }
                         }
@@ -460,8 +458,8 @@ fn bench_metric_snapshot_under_updates(criterion: &mut Criterion) {
 
                     let participant_count = workers.checked_add(1).expect("participant count must fit in usize");
                     let ready = Arc::new(Barrier::new(participant_count));
-                    let started_workers = Arc::new(AtomicUsize::new(0));
-                    let stop = Arc::new(AtomicBool::new(false));
+                    let started_workers = Arc::new(Atomic::<usize>::new(0));
+                    let stop = Arc::new(Atomic::new(false));
                     let error = Arc::new(Mutex::new(None::<String>));
                     let (before, after, measured) = thread::scope(|scope| {
                         for _ in 0..workers {
@@ -480,11 +478,11 @@ fn bench_metric_snapshot_under_updates(criterion: &mut Criterion) {
                                         *first_error = Some(update_error.to_string());
                                     }
                                 }
-                                worker_started.fetch_add(1, Ordering::Release);
+                                let _ = worker_started.rmw(RmwOrder::Release).fetch_inc();
                                 if first_update.is_err() {
                                     return;
                                 }
-                                while !worker_stop.load(Ordering::Acquire) {
+                                while !worker_stop.load() {
                                     if let Err(update_error) = worker_metric.complete(1) {
                                         let mut first_error =
                                             worker_error.lock().expect("benchmark error mutex must not poison");
@@ -498,7 +496,7 @@ fn bench_metric_snapshot_under_updates(criterion: &mut Criterion) {
                         }
 
                         ready.wait();
-                        while started_workers.load(Ordering::Acquire) != workers {
+                        while started_workers.load() != workers {
                             thread::yield_now();
                         }
                         let before = metric.snapshot().completed();
@@ -508,7 +506,7 @@ fn bench_metric_snapshot_under_updates(criterion: &mut Criterion) {
                         }
                         let measured = started.elapsed();
                         let after = metric.snapshot().completed();
-                        stop.store(true, Ordering::Release);
+                        stop.store(true);
                         (before, after, measured)
                     });
 

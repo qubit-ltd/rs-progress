@@ -12,8 +12,7 @@ use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::panic::panic_any;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::Sender;
 use std::sync::mpsc::SyncSender;
@@ -98,13 +97,13 @@ struct BlockingRunningReporter {
     /// Exposes each reported phase to the test.
     phases: SyncSender<Phase>,
     /// Tracks whether the callback has already blocked once.
-    running_reports: AtomicUsize,
+    running_reports: Atomic<usize>,
 }
 
 impl Reporter for BlockingRunningReporter {
     /// Blocks the first Running callback, then records all phases.
     fn report(&self, event: &Event) -> Result<(), ReporterError> {
-        if event.phase() == Phase::Running && self.running_reports.fetch_add(1, Ordering::Relaxed) == 0 {
+        if event.phase() == Phase::Running && self.running_reports.relaxed().fetch_inc() == 0 {
             self.entered
                 .send(())
                 .map_err(|error| ReporterError::message(&error.to_string()))?;
@@ -231,7 +230,7 @@ fn test_auto_reporter_coalesces_notifications_while_reporting() {
         entered: entered_tx,
         release: Mutex::new(release_rx),
         phases: phases_tx,
-        running_reports: AtomicUsize::new(0),
+        running_reports: Atomic::<usize>::new(0),
     };
     let mut progress = Progress::builder(&reporter)
         .interval(Duration::ZERO)
@@ -280,14 +279,14 @@ fn test_auto_reporter_coalesces_notifications_while_reporting() {
 /// Reporter that rejects the first background Running report.
 struct RunningFailingReporter {
     /// Number of report attempts observed by this reporter.
-    reports: AtomicUsize,
+    reports: Atomic<usize>,
 }
 
 impl RunningFailingReporter {
     /// Creates a reporter that accepts Started and rejects Running.
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
-            reports: AtomicUsize::new(0),
+            reports: Atomic::<usize>::new(0),
         }
     }
 }
@@ -295,7 +294,7 @@ impl RunningFailingReporter {
 impl Reporter for RunningFailingReporter {
     /// Rejects every report after the first lifecycle event.
     fn report(&self, _event: &Event) -> Result<(), ReporterError> {
-        if self.reports.fetch_add(1, Ordering::Relaxed) == 0 {
+        if self.reports.relaxed().fetch_inc() == 0 {
             Ok(())
         } else {
             Err(ReporterError::message("running delivery failed"))
@@ -315,14 +314,14 @@ fn wait_for_auto_reporter_failure(status: &AutoReporterStatus) {
 /// Reporter that panics on its first running event.
 struct RunningPanickingReporter {
     /// Number of report attempts observed by this reporter.
-    reports: AtomicUsize,
+    reports: Atomic<usize>,
 }
 
 impl RunningPanickingReporter {
     /// Creates a reporter that accepts Started and panics on Running.
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
-            reports: AtomicUsize::new(0),
+            reports: Atomic::<usize>::new(0),
         }
     }
 }
@@ -330,7 +329,7 @@ impl RunningPanickingReporter {
 impl Reporter for RunningPanickingReporter {
     /// Panics after the initial lifecycle event to exercise worker propagation.
     fn report(&self, _event: &Event) -> Result<(), ReporterError> {
-        if self.reports.fetch_add(1, Ordering::Relaxed) == 0 {
+        if self.reports.relaxed().fetch_inc() == 0 {
             Ok(())
         } else {
             panic!("running reporter panicked");
@@ -448,14 +447,14 @@ fn test_auto_reporter_stop_returns_worker_panic() {
 /// Reporter that panics with a non-string payload.
 struct NonStringPanickingReporter {
     /// Number of report attempts observed by this reporter.
-    reports: AtomicUsize,
+    reports: Atomic<usize>,
 }
 
 impl NonStringPanickingReporter {
     /// Creates a reporter that panics on its first running event.
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
-            reports: AtomicUsize::new(0),
+            reports: Atomic::<usize>::new(0),
         }
     }
 }
@@ -463,7 +462,7 @@ impl NonStringPanickingReporter {
 impl Reporter for NonStringPanickingReporter {
     /// Panics with a payload that cannot be rendered as a standard message.
     fn report(&self, _event: &Event) -> Result<(), ReporterError> {
-        if self.reports.fetch_add(1, Ordering::Relaxed) == 0 {
+        if self.reports.relaxed().fetch_inc() == 0 {
             Ok(())
         } else {
             panic_any(7_u8);

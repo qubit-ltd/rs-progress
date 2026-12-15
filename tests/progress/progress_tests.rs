@@ -9,8 +9,7 @@
 
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 use std::time::Duration;
 
 use qubit_progress::CompletionError;
@@ -333,14 +332,14 @@ fn test_progress_positive_interval_reports_after_interval_elapsed() {
 /// Reporter whose sampled enablement is disabled and whose calls are counted.
 struct DisabledReporter {
     /// Counts attempted deliveries.
-    reports: AtomicUsize,
+    reports: Atomic<usize>,
 }
 
 impl DisabledReporter {
     /// Creates a disabled reporter with no delivery attempts.
     fn new() -> Self {
         Self {
-            reports: AtomicUsize::new(0),
+            reports: Atomic::<usize>::new(0),
         }
     }
 }
@@ -353,7 +352,7 @@ impl Reporter for DisabledReporter {
 
     /// Counts a delivery that must never occur for a disabled operation.
     fn report(&self, _event: &Event) -> Result<(), ReporterError> {
-        self.reports.fetch_add(1, Ordering::Relaxed);
+        let _ = self.reports.relaxed().fetch_inc();
         Ok(())
     }
 }
@@ -375,7 +374,7 @@ fn test_disabled_progress_tracks_metrics_without_delivery() {
     progress.finish().expect("disabled terminal report must be a no-op");
 
     assert_eq!(tasks.snapshot().succeeded(), 1,);
-    assert_eq!(reporter.reports.load(Ordering::Relaxed), 0);
+    assert_eq!(reporter.reports.load_relaxed(), 0);
 }
 
 /// Verifies that fixed configuration and metric transition invariants fail
@@ -487,16 +486,16 @@ fn test_progress_propagates_reporter_failures() {
 /// Reporter that accepts Started and rejects the first Running event.
 struct RunningRejectingReporter {
     /// Number of delivery attempts accepted or rejected so far.
-    reports: AtomicUsize,
+    reports: Atomic<usize>,
     /// Sequences observed before deciding whether to reject delivery.
     sequences: Mutex<Vec<u64>>,
 }
 
 impl RunningRejectingReporter {
     /// Creates a reporter whose first report succeeds and second report fails.
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
-            reports: AtomicUsize::new(0),
+            reports: Atomic::<usize>::new(0),
             sequences: Mutex::new(Vec::new()),
         }
     }
@@ -506,7 +505,7 @@ impl Reporter for RunningRejectingReporter {
     /// Accepts Started, rejects the first Running event, then accepts later
     /// events.
     fn report(&self, event: &Event) -> Result<(), ReporterError> {
-        let report_index = self.reports.fetch_add(1, Ordering::Relaxed);
+        let report_index = self.reports.relaxed().fetch_inc();
         self.sequences
             .lock()
             .expect("sequence collection mutex must not be poisoned")
@@ -538,7 +537,7 @@ fn test_progress_propagates_running_report_failure_and_preserves_sequence() {
     progress
         .finish()
         .expect("terminal delivery must remain possible after a Running failure");
-    assert_eq!(reporter.reports.load(Ordering::Relaxed), 4);
+    assert_eq!(reporter.reports.load_relaxed(), 4);
     assert_eq!(
         reporter
             .sequences
