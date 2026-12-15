@@ -12,7 +12,6 @@ use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::panic::panic_any;
 use std::sync::Mutex;
-use qubit_atomic::Atomic;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::Sender;
 use std::sync::mpsc::SyncSender;
@@ -22,6 +21,7 @@ use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
+use qubit_atomic::Atomic;
 use qubit_progress::AutoReporterError;
 use qubit_progress::AutoReporterStatus;
 use qubit_progress::EmissionError;

@@ -7,6 +7,7 @@
 // =============================================================================
 use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
+
 use loom::sync::Arc;
 use loom::thread;
 use qubit_atomic::Atomic;

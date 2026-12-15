@@ -10,6 +10,7 @@
 
 #[cfg(coverage)]
 use std::sync::Arc;
+
 use qubit_atomic::Atomic;
 
 #[cfg(coverage)]

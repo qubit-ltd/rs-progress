@@ -7,8 +7,9 @@
 // =============================================================================
 //! Shared wake and lifecycle state for an automatic reporter.
 
-use qubit_atomic::Atomic;
 use std::sync::mpsc::SyncSender;
+
+use qubit_atomic::Atomic;
 
 /// Coordinates wakeups and shutdown between the reporter handle and worker.
 ///

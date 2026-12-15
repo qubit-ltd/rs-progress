@@ -9,8 +9,8 @@
 
 use std::error::Error;
 use std::fmt;
-use qubit_atomic::Atomic;
 
+use qubit_atomic::Atomic;
 use qubit_progress::CompletionError;
 use qubit_progress::ConfigurationError;
 use qubit_progress::DeliveryError;

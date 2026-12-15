@@ -8,6 +8,7 @@
 //! Shared failure status for an automatic reporter.
 
 use std::sync::Arc;
+
 use qubit_atomic::Atomic;
 
 /// Cloneable status exposed while an automatic reporter is active.

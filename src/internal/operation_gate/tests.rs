@@ -14,22 +14,21 @@ use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
-use qubit_atomic::Atomic;
-
 #[cfg(not(coverage))]
 use loom::cell::UnsafeCell as LoomUnsafeCell;
 #[cfg(not(coverage))]
 use loom::sync::Arc;
 #[cfg(not(coverage))]
 use loom::thread as loom_thread;
-#[cfg(not(coverage))]
-use qubit_atomic_loom::fence as loom_fence;
+use qubit_atomic::Atomic;
 #[cfg(not(coverage))]
 use qubit_atomic_loom::LoomAtomicU8;
 #[cfg(not(coverage))]
 use qubit_atomic_loom::LoomAtomicUsize;
 #[cfg(not(coverage))]
 use qubit_atomic_loom::Ordering as LoomOrdering;
+#[cfg(not(coverage))]
+use qubit_atomic_loom::fence as loom_fence;
 
 #[cfg(not(coverage))]
 use super::AtomicU8Like;

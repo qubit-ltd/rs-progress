@@ -12,11 +12,12 @@ use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::panic::resume_unwind;
 use std::sync::Arc;
-use qubit_atomic::Atomic;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::SyncSender;
 use std::sync::mpsc::sync_channel;
 use std::thread;
+
+use qubit_atomic::Atomic;
 
 use super::AutoReporterInner;
 use crate::AutoReporter;

@@ -6,7 +6,6 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 use qubit_atomic::Atomic;
-
 use qubit_fast_cas::CasCell;
 
 use crate::MetricError;

@@ -7,6 +7,7 @@
 // =============================================================================
 use std::sync::Arc;
 use std::thread;
+
 use qubit_atomic::Atomic;
 
 use crate::error::StartError;

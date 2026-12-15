@@ -8,12 +8,12 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
-use qubit_atomic::Atomic;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
 use std::time::Duration;
 
+use qubit_atomic::Atomic;
 use qubit_progress::AsyncProgress;
 use qubit_progress::AsyncReporter;
 use qubit_progress::CompletionError;
@@ -149,7 +149,7 @@ fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
 /// Runs test futures that are guaranteed to complete promptly.
 fn block_on<F: Future>(future: F) -> F::Output {
     let mut context = Context::from_waker(Waker::noop());
-    let mut future = Box::pin(future);
+    let mut future = std::pin::pin!(future);
     loop {
         if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
             return output;

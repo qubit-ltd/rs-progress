@@ -7,7 +7,6 @@ authors = ["Haixing Hu <starfish.hu@gmail.com>"]
 license = "Apache-2.0"
 repository = "https://github.com/qubit-ltd/rs-progress"
 description = "Generic progress reporting abstractions for Qubit Rust libraries"
-homepage = "https://github.com/qubit-ltd/rs-progress"
 documentation = "https://docs.rs/qubit-progress"
 readme = "README.md"
 keywords = ["progress", "reporting", "status", "stage"]
@@ -67,4 +66,4 @@ path = "tests/metric_delta_reference_model_tests.rs"
 
 [[test]]
 name = "async_reporting_example_tests"
-path = "examples/async_reporting.rs"
+path = "tests/async_reporting_example_tests.rs"

@@ -10,8 +10,8 @@
 use std::alloc::GlobalAlloc;
 use std::alloc::Layout;
 use std::alloc::System;
-use qubit_atomic::Atomic;
 
+use qubit_atomic::Atomic;
 use qubit_progress::Metric;
 use qubit_progress::NoopReporter;
 use qubit_progress::Progress;

@@ -8,9 +8,9 @@
 //! Contract tests for the replacement progress lifecycle API.
 
 use std::sync::Mutex;
-use qubit_atomic::Atomic;
 use std::time::Duration;
 
+use qubit_atomic::Atomic;
 use qubit_progress::DeliveryError;
 use qubit_progress::EmissionError;
 use qubit_progress::Event;
