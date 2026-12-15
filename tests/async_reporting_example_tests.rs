@@ -5,70 +5,35 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
-use std::future::Future;
-use std::pin::pin;
-use std::sync::Mutex;
-use std::task::Context;
-use std::task::Poll;
-use std::task::Waker;
-
-use qubit_progress::AsyncProgress;
-use qubit_progress::AsyncReporter;
-use qubit_progress::Event;
-use qubit_progress::Metric;
-use qubit_progress::Phase;
-use qubit_progress::ReportFuture;
-
-#[derive(Default)]
-struct RecordingReporter(Mutex<Vec<Event>>);
-
-impl AsyncReporter for RecordingReporter {
-    fn report<'a>(&'a self, event: &'a Event) -> ReportFuture<'a> {
-        Box::pin(async move {
-            self.0.lock().expect("event lock must work").push(event.clone());
-            Ok(())
-        })
-    }
-}
-
-fn block_on<F: Future>(future: F) -> F::Output {
-    let mut context = Context::from_waker(Waker::noop());
-    let mut future = pin!(future);
-    loop {
-        match future.as_mut().poll(&mut context) {
-            Poll::Ready(output) => return output,
-            Poll::Pending => std::thread::yield_now(),
-        }
-    }
-}
+use std::process::Command;
 
 #[test]
-fn test_async_reporting_example_emits_complete_success_lifecycle() {
-    let reporter = RecordingReporter::default();
-    block_on(async {
-        let mut progress = AsyncProgress::builder(&reporter)
-            .metric(Metric::new("items", "Items").total(1))
-            .start_async()
-            .await
-            .expect("progress must start");
-        progress
-            .metric("items")
-            .expect("configured metric must exist")
-            .start(1)
-            .expect("item must start");
-        progress
-            .metric("items")
-            .expect("configured metric must exist")
-            .succeed(1)
-            .expect("item must succeed");
-        progress.report_async().await.expect("running event must be delivered");
-        progress.finish_async().await.expect("terminal event must be delivered");
-    });
+fn test_async_reporting_example_runs_complete_demo() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let build = Command::new("cargo")
+        .args(["build", "--locked", "--example", "async_reporting"])
+        .current_dir(manifest_dir)
+        .status()
+        .expect("cargo must build the async_reporting example");
+    assert!(build.success(), "cargo build must compile the example");
 
-    let events = reporter.0.lock().expect("event lock must work");
-    assert_eq!(
-        events.iter().map(Event::phase).collect::<Vec<_>>(),
-        [Phase::Started, Phase::Running, Phase::Succeeded]
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| manifest_dir.join("target"));
+    let executable_name = format!("async_reporting{}", std::env::consts::EXE_SUFFIX);
+    let executable = target_dir.join("debug").join("examples").join(executable_name);
+    assert!(executable.is_file(), "cargo must create {}", executable.display());
+
+    let output = Command::new(executable)
+        .output()
+        .expect("async_reporting example must execute");
+    assert!(
+        output.status.success(),
+        "example failed: {}",
+        String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(events[2].metrics()[0].succeeded(), 1);
+    assert_eq!(
+        String::from_utf8(output.stdout).expect("example output must be UTF-8"),
+        "success: Started -> Running -> Succeeded; work error: Started -> Failed\n"
+    );
 }
