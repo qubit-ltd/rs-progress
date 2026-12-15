@@ -338,13 +338,13 @@ dependencies = [
 
 [[package]]
 name = "qubit-fast-cas"
-version = "0.3.6"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d7cb9dbe4a6da7866b523f6230cdcff585449f309086ea0beb1b0f7ab932651"
+checksum = "75def39e04e2e52798516acbb66b9c467651a503b0edf40a2ae4af011007247d"
 
 [[package]]
 name = "qubit-progress"
-version = "0.9.6"
+version = "0.10.0"
 dependencies = [
  "criterion",
  "log",

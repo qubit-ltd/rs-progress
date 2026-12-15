@@ -7,6 +7,7 @@
 // =============================================================================
 use std::future::Future;
 use std::pin::Pin;
+use std::pin::pin;
 use std::sync::Mutex;
 use std::task::Context;
 use std::task::Poll;
@@ -135,7 +136,7 @@ async fn started_progress(reporter: &TestReporter) -> AsyncProgress<'_> {
 }
 
 fn block_on<F: Future>(future: F) -> F::Output {
-    let mut future = std::pin::pin!(future);
+    let mut future = pin!(future);
     loop {
         if let Poll::Ready(output) = poll_once(future.as_mut()) {
             return output;

@@ -1,6 +1,6 @@
 [package]
 name = "qubit-progress"
-version = "0.9.6"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.100.1"
 authors = ["Haixing Hu <starfish.hu@gmail.com>"]
@@ -45,7 +45,7 @@ log = ["dep:log"]
 [dependencies]
 log = { version = "^0.4", optional = true }
 qubit-atomic = "^0.19"
-qubit-fast-cas = "^0.3"
+qubit-fast-cas = "^0.4"
 serde = { version = "^1.0", features = ["derive", "rc"], optional = true }
 serde_json = { version = "^1.0", optional = true }
 

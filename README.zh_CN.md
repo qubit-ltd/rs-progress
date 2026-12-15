@@ -28,7 +28,7 @@ Event 会保留原键；重新调用 `report()` 或重新启动会创建不同�
 
 ```toml
 [dependencies]
-qubit-progress = "0.9"
+qubit-progress = "0.10"
 ```
 
 需要序列化或反序列化事件数据时开启 `serde`；需要 `JsonLinesReporter` 时开启

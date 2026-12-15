@@ -32,7 +32,7 @@ restarted process may reuse an operation ID.
 
 ```toml
 [dependencies]
-qubit-progress = "0.9"
+qubit-progress = "0.10"
 ```
 
 Enable `serde` to serialize and deserialize event data, `json-lines` for
