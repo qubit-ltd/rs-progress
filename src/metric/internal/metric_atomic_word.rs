@@ -5,8 +5,7 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 use qubit_fast_cas::CasCell;
 
@@ -108,7 +107,7 @@ impl MetricAtomicWord for CasCell {
     }
 }
 
-impl MetricAtomicWord for AtomicU64 {
+impl MetricAtomicWord for Atomic<u64> {
     /// Creates an atomic integer initialized with `value`.
     ///
     /// # Parameters
@@ -130,7 +129,7 @@ impl MetricAtomicWord for AtomicU64 {
     /// The currently stored word.
     #[inline]
     fn load(&self) -> u64 {
-        self.load(Ordering::Acquire)
+        Atomic::load(self)
     }
 
     /// Stores `value` using release ordering.
@@ -140,7 +139,7 @@ impl MetricAtomicWord for AtomicU64 {
     /// - `value`: Word value to publish.
     #[inline]
     fn store(&self, value: u64) {
-        self.store(value, Ordering::Release);
+        Atomic::store(self, value);
     }
 
     /// Replaces the integer using AcqRel/Acquire ordering.
@@ -159,7 +158,6 @@ impl MetricAtomicWord for AtomicU64 {
     /// Returns the observed word when it differs from `expected`.
     #[inline]
     fn compare_set(&self, expected: u64, next: u64) -> Result<(), u64> {
-        self.compare_exchange(expected, next, Ordering::AcqRel, Ordering::Acquire)
-            .map(|_| ())
+        Atomic::compare_set(self, expected, next)
     }
 }
