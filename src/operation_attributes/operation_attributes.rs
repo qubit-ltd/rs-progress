@@ -19,12 +19,46 @@ use std::sync::Arc;
 /// attributes.insert("trace_id", "trace-123");
 /// assert_eq!(attributes.get("trace_id"), Some("trace-123"));
 /// ```
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+///
+/// `insert()` defers empty or whitespace-only key validation until
+/// `start()` or `start_async()`. With the `serde` feature enabled,
+/// [`serde::Deserialize`] validates keys immediately and rejects blank keys.
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct OperationAttributes {
     /// Stable ordered attribute entries.
     entries: BTreeMap<Arc<str>, Arc<str>>,
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for OperationAttributes {
+    /// Deserializes attributes and rejects keys that contain only whitespace.
+    ///
+    /// # Type Parameters
+    ///
+    /// - `'de`: Lifetime of the data borrowed from the deserializer.
+    ///
+    /// # Parameters
+    ///
+    /// - `deserializer`: Source of the serialized attribute map.
+    ///
+    /// # Returns
+    ///
+    /// The attributes when all keys satisfy the crate's validation rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns the deserializer's error for malformed data or a blank key.
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let entries = <BTreeMap<Arc<str>, Arc<str>> as serde::Deserialize>::deserialize(deserializer)?;
+        let attributes = Self { entries };
+        crate::validation::validate_attributes(&attributes).map_err(serde::de::Error::custom)?;
+        Ok(attributes)
+    }
 }
 
 impl OperationAttributes {

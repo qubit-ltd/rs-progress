@@ -25,3 +25,25 @@ fn test_operation_attributes_insert_replace_and_iterate_in_key_order() {
     );
     assert!(!attributes.is_empty());
 }
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_operation_attributes_serde_round_trip() {
+    let mut attributes = OperationAttributes::new();
+    attributes.insert("trace_id", "trace-1");
+    attributes.insert("tenant", "acme");
+
+    let json = serde_json::to_string(&attributes).unwrap();
+    let decoded: OperationAttributes = serde_json::from_str(&json).unwrap();
+
+    assert_eq!(decoded, attributes);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_operation_attributes_serde_rejects_blank_keys() {
+    for key in ["", "   "] {
+        let json = serde_json::json!({ (key): "value" }).to_string();
+        assert!(serde_json::from_str::<OperationAttributes>(&json).is_err());
+    }
+}
