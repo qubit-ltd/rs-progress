@@ -299,16 +299,35 @@ fn test_async_progress_set_stage_validates_and_clear_stage_removes_metadata() {
     progress
         .set_stage(Stage::new("copy", "Copy").position(1, 2))
         .expect("valid stage must be accepted");
+    block_on(progress.report_async()).expect("stage event must report");
     assert!(matches!(
         progress.set_stage(Stage::new("invalid", "Invalid").position(3, 2)),
         Err(ConfigurationError::InvalidStagePosition { .. })
     ));
+    block_on(progress.report_async()).expect("stage must remain reportable after invalid update");
     progress.clear_stage();
     block_on(progress.report_async()).expect("running event must report");
-    let events = reporter.events();
-    assert_eq!(events[1].phase(), Phase::Running);
-    assert!(events[1].stage().is_none());
     block_on(progress.cancel_async()).expect("progress must cancel");
+
+    let events = reporter.events();
+    assert_eq!(events.len(), 5);
+    assert_eq!(events[1].phase(), Phase::Running);
+    let stage = events[1].stage().expect("valid stage must be reported");
+    assert_eq!(stage.id(), "copy");
+    assert_eq!(stage.name(), "Copy");
+    assert_eq!(stage.position_value(), Some(1));
+    assert_eq!(stage.total(), Some(2));
+    assert_eq!(events[2].phase(), Phase::Running);
+    let stage = events[2]
+        .stage()
+        .expect("invalid update must preserve the existing stage");
+    assert_eq!(stage.id(), "copy");
+    assert_eq!(stage.name(), "Copy");
+    assert_eq!(stage.position_value(), Some(1));
+    assert_eq!(stage.total(), Some(2));
+    assert_eq!(events[3].phase(), Phase::Running);
+    assert!(events[3].stage().is_none());
+    assert_eq!(events[4].phase(), Phase::Cancelled);
 }
 
 #[test]
