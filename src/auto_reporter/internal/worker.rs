@@ -12,14 +12,12 @@ use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::panic::resume_unwind;
 use std::sync::Arc;
-use std::sync::mpsc::Receiver;
-use std::sync::mpsc::SyncSender;
-use std::sync::mpsc::sync_channel;
 use std::thread;
-
-use qubit_atomic::Atomic;
+use std::time::Instant;
 
 use super::AutoReporterInner;
+use super::sync::Condvar;
+use super::sync::Mutex;
 use crate::AutoReporter;
 use crate::AutoReporterStatus;
 use crate::EmissionError;
@@ -48,33 +46,29 @@ where
             progress_borrow: PhantomData,
         };
     }
-    let (wake_sender, wake_receiver) = sync_channel(1);
     let inner = Arc::new(AutoReporterInner {
         notification_driven: progress.report_interval().is_zero(),
-        wake_sender,
-        stopped: Atomic::new(false),
-        pending: Atomic::new(false),
+        state: Mutex::new(Default::default()),
+        wake: Condvar::new(),
     });
     let worker_inner = Arc::clone(&inner);
     let worker_status = status.clone();
-    let join = scope.spawn(move || {
-        match catch_unwind(AssertUnwindSafe(|| {
-            run(progress, Arc::clone(&worker_inner), wake_receiver)
-        })) {
+    let join = scope.spawn(
+        move || match catch_unwind(AssertUnwindSafe(|| run(progress, &worker_inner))) {
             Ok(result) => {
                 if result.is_err() {
                     worker_status.mark_failed();
-                    worker_inner.stopped.store(true);
+                    worker_inner.signal_stop();
                 }
                 result
             }
             Err(payload) => {
                 worker_status.mark_failed();
-                worker_inner.stopped.store(true);
+                worker_inner.signal_stop();
                 resume_unwind(payload)
             }
-        }
-    });
+        },
+    );
     AutoReporter {
         join: Some(join),
         inner: Some(inner),
@@ -87,18 +81,13 @@ where
 ///
 /// # Parameters
 ///
-/// - `progress`: Mutable progress state that the loop reports.
+/// - `progress`: Mutable progress state reported by the loop.
 /// - `inner`: Shared reporter state used to observe notifications and shutdown.
-/// - `receiver`: Channel receiving worker wake signals.
-fn run(
-    progress: &mut Progress<'_>,
-    inner: Arc<AutoReporterInner>,
-    receiver: Receiver<()>,
-) -> Result<(), EmissionError> {
-    if progress.report_interval().is_zero() {
-        run_notified(progress, &inner, receiver)
+fn run(progress: &mut Progress<'_>, inner: &AutoReporterInner) -> Result<(), EmissionError> {
+    if inner.notification_driven {
+        run_notified(progress, inner)
     } else {
-        run_heartbeat(progress, &inner, receiver)
+        run_heartbeat(progress, inner)
     }
 }
 
@@ -108,20 +97,24 @@ fn run(
 ///
 /// - `progress`: Mutable progress state reported after a pending notification.
 /// - `inner`: Reporter state containing notification and shutdown flags.
-/// - `receiver`: Channel whose signals trigger pending reports.
-fn run_notified(
-    progress: &mut Progress<'_>,
-    inner: &AutoReporterInner,
-    receiver: Receiver<()>,
-) -> Result<(), EmissionError> {
+fn run_notified(progress: &mut Progress<'_>, inner: &AutoReporterInner) -> Result<(), EmissionError> {
     loop {
-        receiver
-            .recv()
-            .expect("notification sender must outlive the reporter worker");
-        if inner.pending.fetch_clear() {
-            progress.report()?;
+        let mut state = inner.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        while !state.pending && !state.stopped {
+            state = inner
+                .wake
+                .wait(state)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
-        if inner.stopped.load() {
+        if state.pending {
+            state.pending = false;
+            drop(state);
+            progress.report()?;
+            let state = inner.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if state.stopped {
+                return Ok(());
+            }
+        } else if state.stopped {
             return Ok(());
         }
     }
@@ -133,30 +126,36 @@ fn run_notified(
 ///
 /// - `progress`: Mutable progress state reported when its deadline is due.
 /// - `inner`: Reporter state containing the shutdown flag.
-/// - `receiver`: Channel used to wake the worker when reporting stops.
-fn run_heartbeat(
-    progress: &mut Progress<'_>,
-    inner: &AutoReporterInner,
-    receiver: Receiver<()>,
-) -> Result<(), EmissionError> {
+fn run_heartbeat(progress: &mut Progress<'_>, inner: &AutoReporterInner) -> Result<(), EmissionError> {
     loop {
-        if inner.stopped.load() {
-            return Ok(());
-        }
         let timeout = progress.time_until_due();
-        if receiver.recv_timeout(timeout).is_ok() {
+        let Some(deadline) = Instant::now().checked_add(timeout) else {
+            let mut state = inner.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            while !state.stopped {
+                state = inner
+                    .wake
+                    .wait(state)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
+            return Ok(());
+        };
+
+        let mut state = inner.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        while !state.stopped {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            state = inner
+                .wake
+                .wait_timeout(state, remaining)
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
+        }
+        if state.stopped {
             return Ok(());
         }
+        drop(state);
         progress.report_if_due()?;
     }
-}
-
-/// Sends one coalesced wake signal without blocking a worker.
-///
-/// # Parameters
-///
-/// - `sender`: Bounded channel sender; a full channel already represents a
-///   pending wake, so sending never waits for the worker.
-pub(in crate::auto_reporter) fn wake(sender: &SyncSender<()>) {
-    let _ = sender.try_send(());
 }

@@ -146,7 +146,7 @@ where
             } else {
                 Scheduler::spin_loop();
             }
-            attempts += 1;
+            attempts = attempts.wrapping_add(1);
         }
         true
     }

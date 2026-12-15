@@ -219,6 +219,27 @@ fn test_auto_reporter_ignores_notifications_before_maximum_interval() {
     progress.finish().expect("terminal event must report");
 }
 
+/// Verifies a maximum interval remains idle until shutdown wakes the worker.
+#[test]
+fn test_auto_reporter_maximum_interval_waits_until_stopped() {
+    let (reporter, phases) = SignalingReporter::new();
+    let mut progress = Progress::builder(&reporter)
+        .interval(Duration::MAX)
+        .metric(Metric::new("tasks", "Tasks"))
+        .start()
+        .expect("progress run must start");
+    assert_eq!(phases.recv_timeout(Duration::from_secs(1)), Ok(Phase::Started));
+
+    thread::scope(|scope| {
+        let auto = progress.spawn_auto_reporter(scope);
+        thread::sleep(Duration::from_millis(20));
+        assert_eq!(phases.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
+        auto.stop().expect("idle reporter must stop cleanly");
+    });
+    progress.finish().expect("terminal event must report");
+    assert_eq!(phases.recv_timeout(Duration::from_secs(1)), Ok(Phase::Succeeded));
+}
+
 /// Verifies notifications during a Running callback coalesce to one pending
 /// report.
 #[test]
@@ -429,6 +450,7 @@ fn test_auto_reporter_stop_returns_worker_panic() {
     thread::scope(|scope| {
         let auto = progress.spawn_auto_reporter(scope);
         auto.notifier().notify();
+        wait_for_auto_reporter_failure(&auto.status());
         let error = auto.stop().expect_err("worker panic must be returned");
         let AutoReporterError::Panicked(panic) = error else {
             panic!("expected a structured worker panic");
@@ -482,6 +504,7 @@ fn test_worker_panic_formats_unknown_payload_and_resumes_unwind() {
     thread::scope(|scope| {
         let auto = progress.spawn_auto_reporter(scope);
         auto.notifier().notify();
+        wait_for_auto_reporter_failure(&auto.status());
         let error = auto.stop().expect_err("worker panic must be returned");
         assert!(Error::source(&error).is_none());
         assert_eq!(error.to_string(), "background reporter worker panicked");

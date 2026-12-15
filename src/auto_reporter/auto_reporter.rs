@@ -14,7 +14,6 @@ use std::thread::ScopedJoinHandle;
 use super::AutoReporterStatus;
 use super::ProgressNotifier;
 use super::internal::AutoReporterInner;
-use super::internal::wake;
 use crate::AutoReporterError;
 use crate::EmissionError;
 use crate::Progress;
@@ -128,8 +127,7 @@ impl<'scope, 'reporter> AutoReporter<'scope, 'reporter> {
     /// Marks stop and wakes the reporter if it is blocked.
     fn signal_stop(&self) {
         if let Some(inner) = &self.inner {
-            inner.stopped.store(true);
-            wake(&inner.wake_sender);
+            inner.signal_stop();
         }
     }
 

@@ -86,7 +86,7 @@ impl<G: MetricAtomicWord, A: MetricAtomicWord> MetricCounterState<G, A> {
             let start = self.gate.load();
             if start & 1 != 0 {
                 wait(attempts);
-                attempts += 1;
+                attempts = attempts.wrapping_add(1);
                 continue;
             }
 
@@ -96,7 +96,7 @@ impl<G: MetricAtomicWord, A: MetricAtomicWord> MetricCounterState<G, A> {
             }
 
             wait(attempts);
-            attempts += 1;
+            attempts = attempts.wrapping_add(1);
         }
     }
 
@@ -138,7 +138,7 @@ impl<G: MetricAtomicWord, A: MetricAtomicWord> MetricCounterState<G, A> {
             let version = self.gate.load();
             if version & 1 != 0 {
                 wait(attempts);
-                attempts += 1;
+                attempts = attempts.wrapping_add(1);
                 continue;
             }
 
@@ -154,7 +154,7 @@ impl<G: MetricAtomicWord, A: MetricAtomicWord> MetricCounterState<G, A> {
                 }
                 Err(_) => {
                     wait(attempts);
-                    attempts += 1;
+                    attempts = attempts.wrapping_add(1);
                 }
             }
         }

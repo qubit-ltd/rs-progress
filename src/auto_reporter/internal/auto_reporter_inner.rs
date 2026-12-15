@@ -7,21 +7,42 @@
 // =============================================================================
 //! Shared wake and lifecycle state for an automatic reporter.
 
-use std::sync::mpsc::SyncSender;
-
-use qubit_atomic::Atomic;
+use super::sync::Condvar;
+use super::sync::Mutex;
+use super::worker_signal_state::WorkerSignalState;
 
 /// Coordinates wakeups and shutdown between the reporter handle and worker.
-///
-/// The handle owns this state while notification handles keep only weak
-/// references, so a notifier cannot extend the reporter worker's lifetime.
 pub(in crate::auto_reporter) struct AutoReporterInner {
     /// Whether this reporter runs only when progress notifications arrive.
     pub(in crate::auto_reporter) notification_driven: bool,
-    /// Bounded channel sender used to wake the worker without blocking callers.
-    pub(in crate::auto_reporter) wake_sender: SyncSender<()>,
-    /// Stop request published by the handle and observed by the worker.
-    pub(in crate::auto_reporter) stopped: Atomic<bool>,
-    /// Pending notification marker, merging multiple changes into one report.
-    pub(in crate::auto_reporter) pending: Atomic<bool>,
+    /// State observed by notification and worker threads.
+    pub(in crate::auto_reporter) state: Mutex<WorkerSignalState>,
+    /// Wakes the worker for pending work or shutdown.
+    pub(in crate::auto_reporter) wake: Condvar,
+}
+
+impl AutoReporterInner {
+    /// Publishes one coalesced notification and wakes the worker if needed.
+    pub(in crate::auto_reporter) fn notify(&self) {
+        let should_wake = {
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if state.stopped {
+                return;
+            }
+            let should_wake = !state.pending;
+            state.pending = true;
+            should_wake
+        };
+        if should_wake {
+            self.wake.notify_one();
+        }
+    }
+
+    /// Publishes shutdown and wakes the worker.
+    pub(in crate::auto_reporter) fn signal_stop(&self) {
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.stopped = true;
+        drop(state);
+        self.wake.notify_one();
+    }
 }
