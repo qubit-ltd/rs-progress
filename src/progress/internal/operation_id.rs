@@ -5,8 +5,7 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 
 use crate::error::StartError;
 
@@ -25,18 +24,9 @@ use crate::error::StartError;
 ///
 /// Returns [`StartError::OperationIdExhausted`] when the counter is zero,
 /// indicating that the ID space has been exhausted.
-pub(crate) fn allocate_operation_id_from(counter: &AtomicU64) -> Result<u64, StartError> {
-    loop {
-        let current = counter.load(Ordering::Relaxed);
-        if current == 0 {
-            return Err(StartError::OperationIdExhausted);
-        }
-        let next = current.checked_add(1).unwrap_or(0);
-        if counter
-            .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
-            .is_ok()
-        {
-            return Ok(current);
-        }
-    }
+pub(crate) fn allocate_operation_id_from(counter: &Atomic<u64>) -> Result<u64, StartError> {
+    counter
+        .relaxed()
+        .try_fetch_update(|current| (current != 0).then(|| current.checked_add(1).unwrap_or(0)))
+        .map_err(|_| StartError::OperationIdExhausted)
 }

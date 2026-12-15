@@ -10,7 +10,7 @@
 
 #[cfg(coverage)]
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
+use qubit_atomic::Atomic;
 
 #[cfg(coverage)]
 use crate::Metric;
@@ -32,7 +32,7 @@ pub use progress_builder::ProgressBuilder;
 pub use progress_impl::Progress;
 
 /// Process-local source of nonzero operation identifiers.
-pub(crate) static NEXT_OPERATION_ID: AtomicU64 = AtomicU64::new(1);
+pub(crate) static NEXT_OPERATION_ID: Atomic<u64> = Atomic::<u64>::const_new(1);
 
 /// Allocates a nonzero operation ID without wrapping or reuse.
 #[inline(never)]
@@ -50,7 +50,7 @@ pub(crate) fn allocate_operation_id() -> Result<u64, StartError> {
 #[cfg(coverage)]
 pub fn __coverage_progress_edges() {
     assert!(matches!(
-        allocate_operation_id_from_coverage(&AtomicU64::new(0)),
+        allocate_operation_id_from_coverage(&Atomic::<u64>::new(0)),
         Err(StartError::OperationIdExhausted)
     ));
 
@@ -61,7 +61,7 @@ pub fn __coverage_progress_edges() {
     progress.cancel().expect("coverage progress must cancel");
 
     let reporter = CoverageTerminalReporter {
-        attempts: AtomicU64::new(0),
+        attempts: Atomic::<u64>::new(0),
     };
     let progress = Progress::builder_arc(Arc::new(reporter))
         .metric(Metric::new("coverage-terminal", "Coverage terminal"))
